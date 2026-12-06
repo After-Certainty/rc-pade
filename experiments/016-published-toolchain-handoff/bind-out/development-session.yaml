@@ -4,7 +4,7 @@ metadata:
     name: exp016-published-source-control
     annotations:
         rc-pade.local/source-profile: exp016-published-source-control
-        rc-pade.local/source-workload-uri: https://github.com/After-Certainty/rc-pade/tree/main/experiments/016-published-toolchain-handoff
+        rc-pade.local/source-workload-uri: github.com/After-Certainty/rc-pade/experiments/016-published-toolchain-handoff/workload
         rc-pade.local/source-workload-version: experiment-016
 spec:
     capabilities:

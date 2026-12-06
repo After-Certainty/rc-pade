@@ -331,8 +331,11 @@ checkpoint-2-provenance.yaml
 ```
 
 **Checkpoint 2 recorded:** [`checkpoint-2-provenance.yaml`](checkpoint-2-provenance.yaml),
-[`producer-bundle/`](producer-bundle/). Published HTTPS closure digest
-`fbb3b7aa…` matches Checkpoint 1; `handoff.Verify` → `VERIFY_OK`. Historical
+[`workload/`](workload/), [`producer-bundle/`](producer-bundle/). Ordinary
+workload → checksum-verified `rc profile generate` (rc-cli v0.6.3) → Profile
+`d7500e07…` validated/signed unchanged against published HTTPS
+`source-control/0.2.0` (`4171f812…`); producer RC-invalid `access=admin`
+rejected with no signed artifacts; `handoff.Verify` → `VERIFY_OK`. Historical
 Case A left unchanged.
 
 ## Checkpoint 3 — independent handoff verification
@@ -350,7 +353,7 @@ checkpoint-3-provenance.yaml
 
 **Checkpoint 3 recorded:** [`checkpoint-3-provenance.yaml`](checkpoint-3-provenance.yaml),
 [`verified-profile.yaml`](verified-profile.yaml). `handoff.Verify` → `VERIFY_OK`
-(`0e21beef…`); negatives `profile_digest_mismatch`, `extension_mismatch`,
+(`d7500e07…`); negatives `profile_digest_mismatch`, `extension_mismatch`,
 `evidence_untrusted`. No rc-pade/Coder/broker yet.
 
 ## Checkpoint 4 — released rc-pade bind
@@ -394,8 +397,10 @@ checkpoint-5-provenance.yaml
 ```
 
 **Checkpoint 5 recorded:** [`checkpoint-5-provenance.yaml`](checkpoint-5-provenance.yaml),
-[`orchestration/`](orchestration/). Untrusted handoff → no bind/child; empty
-bindings `4d85599c…`. Live broker authorize/deny not yet run.
+[`orchestration/`](orchestration/). Clear-before-trust; untrusted handoff and
+sentinel `signer.key` paths → no bind/child; empty bindings `4d85599c…`;
+real CLI argv + unexpected child-exit propagation. Live broker authorize/deny
+not yet run.
 
 ## Checkpoint 6 — released PADE Consumer + live broker
 
@@ -410,9 +415,13 @@ policy. Distinguish simulated checks from live execution.
 checkpoint-6-provenance.yaml
 ```
 
-**Checkpoint 6 recorded:** [`checkpoint-6-provenance.yaml`](checkpoint-6-provenance.yaml).
-Live `github.repo.read` → `repo_full_name=After-Certainty/after-certainty`;
-`github.repo.write` → broker resolve denied (http 403). validate/plan kept
+**Checkpoint 6 recorded:** [`checkpoint-6-provenance.yaml`](checkpoint-6-provenance.yaml),
+[`orchestration/run-live-consumer.sh`](orchestration/run-live-consumer.sh).
+Checksum-verified PADE v0.4.1 with experiment-owned session `2e4d0b11…` +
+bindings `4ce490e5…` (`exec -f/--bindings/--capability`). Live
+`github.repo.read` → `repo_full_name=After-Certainty/after-certainty` via
+injected-token curl probe (no ambient `gh`); `github.repo.write` → broker
+resolve denied (http 403), `write_child_marker=absent`. validate/plan kept
 distinct from live execution.
 
 ## Checkpoint 7 — broader adversarial matrix

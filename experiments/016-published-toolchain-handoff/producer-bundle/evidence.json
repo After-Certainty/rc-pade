@@ -1,8 +1,8 @@
 {
   "experiment": "rc-demos-handoff-experiment-1",
-  "profile_sha256": "0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e",
+  "profile_sha256": "d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214",
   "validator": "runtimeconditions/rc-cli/profile-validate",
-  "validator_sha256": "6c5220f25c1861764863fe3e1b9fcf037234bf1982bbed9ae7f8d8de205ca749",
+  "validator_sha256": "984e143cb46f42b52c74532cf807ba6010637de2539285d00b275eff34340993",
   "producer_sha256": "12f9d068274f23910a61f7ebafc86853787c914c2955fa3b9b4fbd39801fd6c5",
   "completed_calls": [
     "snapshot published extension closure",
@@ -10,8 +10,8 @@
   ],
   "resolved_extensions": [
     {
-      "id": "https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml",
-      "sha256": "fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059"
+      "id": "https://runtimeconditions.io/extensions/rc/source-control/0.2.0/runtimeconditions.extension.yaml",
+      "sha256": "4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d"
     }
   ]
 }

@@ -21,7 +21,7 @@ Sequential interoperability proofs for Runtime Conditions ↔ PADE via `rc-pade`
 | 013 | [`013-coder-durable-rc-inputs`](013-coder-durable-rc-inputs/) | Fresh Coder workspace obtains trusted RC/operator inputs from durable template source and regenerates module-managed PADE bindings without manual staging; live read authorize / write deny preserved |
 | 014 | [`014-signed-validation-handoff`](014-signed-validation-handoff/) | Fresh Coder verifies signed upstream RC validation handoff before unchanged rc-pade → 011 bind; live read authorize / write deny preserved |
 | 015 | [`015-pade-coder-rc-pade-bind-dogfood`](015-pade-coder-rc-pade-bind-dogfood/) | Fresh Coder dogfoods signed handoff → verified Profile → `pade-coder/modules/rc-pade-bindings` → `rc-pade bind`; active 011/report seam closed; live read authorize / write deny preserved |
-| 016 | [`016-published-toolchain-handoff`](016-published-toolchain-handoff/) | Published RC tooling + released rc-pade v0.1.0 / PADE v0.4.1 compose end to end; live `github.repo.read` authorize / `github.repo.write` deny on published `rc.source_control` path |
+| 016 | [`016-published-toolchain-handoff`](016-published-toolchain-handoff/) | Published RC generation (`rc profile generate`) + released rc-pade v0.1.0 / PADE v0.4.1 compose end to end; fail-closed orchestration; live `github.repo.read` authorize / `github.repo.write` deny on published `rc.source_control` path |
 
 ```text
 001  Minimal RC profile → DevelopmentSession

@@ -7,7 +7,7 @@
 rcPade:
   repository: https://github.com/After-Certainty/rc-pade.git
   branch: experiment/016-published-toolchain-handoff
-  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
   runbook: experiments/016-published-toolchain-handoff/README.md
   priorCheckpoints:
     - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
@@ -17,7 +17,7 @@ rcPade:
     - experiments/016-published-toolchain-handoff/checkpoint-5-provenance.yaml
     - experiments/016-published-toolchain-handoff/checkpoint-6-provenance.yaml
 
-recordedUtc: 2026-12-06T22:32:41Z
+recordedUtc: 2026-12-06T22:39:25Z
 
 scope:
   mode: broader-adversarial-matrix
@@ -25,15 +25,17 @@ scope:
   infraOrIamChanges: false
   note: |
     Cases 1–5b/7–8 use the Checkpoint 5 orchestration harness against the
-    published-vocabulary producer-bundle. Case 6 is a live broker reconfirm.
-    Experiment-owned bindings paths only; live workspace bindings untouched.
+    generated published-vocabulary producer-bundle. Case 6 is a live broker
+    reconfirm via run-live-consumer.sh. Experiment-owned bindings paths only;
+    live workspace bindings untouched.
 
 method:
   preseedEachCaseWith: Checkpoint 4 success bindings (4ce490e5…)
   emptyAfterFailSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
   successBindingsSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
-  clearBeforeVerify: true
+  clearBeforeTrustChecks: true
   fakePadeChildOnOrchestratedSuccess: true
+  expectedFakeChildRc: 97
 
 liveWorkspaceBindings:
   path: /home/ksteffe/.config/pade/coder-bindings.yaml
@@ -47,13 +49,14 @@ cases:
     verifyRc: 0
     rcPadeBindInvoked: true
     padeChildInvoked: true
+    padeChildArgs: "exec -f <session> --bindings <path> --capability github.repo.read -- true"
     bindingsSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
     result: pass
     alsoRelatedTo: [checkpoint-4-provenance.yaml, checkpoint-5-provenance.yaml]
 
   2_profileModifiedAfterSigning:
     how: workload.version experiment-016 → experiment-01x (envelope-valid)
-    profileShaAfter: f0a6f8c76b4d3ffb48b576fca07e86019080a202a58bdc2ed1e54a3f3d7ab8eb
+    profileShaAfter: 6eaa235ad4b48705dc237158a21c42d673290b18edd1f7e2841fa37961c69ff0
     verifyRc: 1
     failureClass: untrusted_handoff
     verifierCategory: profile_digest_mismatch
@@ -64,7 +67,7 @@ cases:
     result: pass
 
   3_resolvedExtensionArtifactChanged:
-    how: flip last byte of published source-control extension blob under evidenced filename
+    how: flip last byte of published source-control 0.2.0 extension blob under evidenced filename
     verifyRc: 1
     failureClass: untrusted_handoff
     verifierCategory: extension_mismatch
@@ -85,7 +88,7 @@ cases:
 
   4b_untrustedPublicKey:
     how: verify good handoff against random 32-byte pubkey
-    wrongPubSHA256: 07c6d9a96c753d38e5588c281dea283c66b0cd9e66f05540fc496c609d59b60f
+    wrongPubSHA256: baf3244892dd2bde05e42420386d4bd261f2af5652ffda0a347b3eaa3f004e9c
     verifyRc: 1
     failureClass: untrusted_handoff
     verifierCategory: evidence_untrusted
@@ -96,7 +99,8 @@ cases:
 
   5_trustedButPlatformUnsupported:
     how: |
-      VERIFY_OK, then bind with historical source_control policy against
+      VERIFY_OK, then bind with historical source_control policy
+      (experiments/013-coder-durable-rc-inputs/fixtures/policy.yaml) against
       rc.source_control Profile (exact kind mismatch).
     verifyRc: 0
     handoffVerified: true
@@ -104,7 +108,7 @@ cases:
     bindRc: 1
     bindMessage: |
       unsupported Runtime Conditions demand: no projection rule matches
-      application-source (rc.source_control/git)
+      condition[0] (rc.source_control/git)
     failureClass: platform_unsupported
     distinctFromUntrustedHandoff: true
     padeChildInvoked: false
@@ -130,13 +134,14 @@ cases:
     result: pass
 
   6_trustedSupportedButBrokerDenial:
-    how: live pade exec github.repo.write with Checkpoint 4 bindings
+    how: live pade exec github.repo.write with Checkpoint 4 experiment-owned session/bindings
     simulated: false
     localBindingExisted: true
     capability: github.repo.write
     result: broker-denied
     padeExec: "broker resolve denied (http 403)"
     childDidNotRun: true
+    writeChildMarker: absent
     padeExecExit: 1
     distinctFromUntrustedHandoff: true
     distinctFromPlatformUnsupported: true
@@ -192,15 +197,15 @@ stopCondition:
     rejection, evidence-body tamper, restart recovery, and live broker deny)?
   result: pass
   reason: |
-    Full matrix passed with distinct classes retained. Live workspace bindings
-    digest unchanged. No infra/IAM changes.
+    Full matrix passed with distinct classes retained against the generated
+    published-vocabulary bundle. Live workspace bindings digest unchanged. No
+    infra/IAM changes.
 
 result: checkpoint-7-pass
 
 checkpoint7Result: |
-  Checkpoint 7 complete. Broader adversarial matrix through the Checkpoint 5
-  orchestration seam retained distinct failure classes: profile/extension/
-  signature/evidence-body untrusted handoff; trusted-but-unsupported policy;
-  allowlist rejection; live broker write deny; and restart recovery from empty
-  failure state back to success bindings. Live workspace bindings untouched.
-  Proceed to Checkpoint 8 (evidence/index reconciliation) only after review.
+  Checkpoint 7 complete. Broader adversarial matrix retained distinct failure
+  classes through the fail-closed orchestration seam for the generated
+  published-vocabulary handoff, including platform-unsupported and allowlist
+  rejection after trust, evidence-body tamper, restart recovery, and live
+  broker deny reconfirm. Proceed to Checkpoint 8 only after review.

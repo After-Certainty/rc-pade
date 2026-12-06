@@ -7,7 +7,7 @@
 rcPade:
   repository: https://github.com/After-Certainty/rc-pade.git
   branch: experiment/016-published-toolchain-handoff
-  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
   runbook: experiments/016-published-toolchain-handoff/README.md
   priorCheckpoints:
     - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
@@ -15,7 +15,7 @@ rcPade:
     - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
     - experiments/016-published-toolchain-handoff/checkpoint-4-provenance.yaml
 
-recordedUtc: 2026-12-06T22:29:58Z
+recordedUtc: 2026-12-06T22:39:25Z
 
 scope:
   mode: fail-closed-orchestration-harness
@@ -31,14 +31,23 @@ scope:
     pushing a new Coder template. Live authorize/deny remains Checkpoint 6.
 
 lifecycleContract:
-  - id: empty-before-verify
-    requirement: revoke experiment-owned bindings to empty before handoff verify
+  - id: empty-before-trust-and-verify
+    requirement: |
+      revoke experiment-owned bindings to empty before trust/input checks and
+      handoff verify (so accidental producer-key presence cannot leave stale
+      successful bindings active)
   - id: operator-owned-trust-only
     requirement: consumer uses trusted.pub + operator policy; no producer private key
   - id: bind-only-after-verify
     requirement: rc-pade bind invoked only after VERIFY_OK + verified Profile bytes
   - id: no-child-on-failure
     requirement: no pade exec / child when verify or bind fails
+  - id: real-cli-argv
+    requirement: |
+      child gate uses released PADE v0.4.1 argv
+      (exec -f <session> --bindings <path> --capability <name> -- <cmd>)
+  - id: unexpected-child-exit-propagates
+    requirement: unexpected child failure does not report COMPLETE success
 
 environment:
   coderWorkspaceName: gcp-dev
@@ -59,8 +68,10 @@ tools:
     implementation: experiments/016-published-toolchain-handoff/verify-handoff/main.go
     rcDemosCommit: 8d1231b73a471e2d2b5fa272719aac235bef95f6
   fakePadeChild:
-    role: invocation recorder only; exits 97 on exec/resolve so CP5 cannot be
-      mistaken for live broker fulfillment
+    path: experiments/016-published-toolchain-handoff/orchestration/fake-pade
+    role: |
+      invocation recorder only; requires -f/--file, --bindings, and --capability;
+      exits 97 on exec/resolve so CP5 cannot be mistaken for live broker fulfillment
 
 inputs:
   handoff: experiments/016-published-toolchain-handoff/producer-bundle/
@@ -81,7 +92,7 @@ caseA_preseededStalePlusUntrustedHandoff:
     (4ce490e5…). Corrupt handoff evidence.sig (XOR first byte). Run lifecycle
     with clear-before-verify enabled.
   bindingsBeforeClearSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
-  clearBeforeVerify: true
+  clearBeforeTrustChecks: true
   clearBeforeVerifySHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
   verifierCategory: evidence_untrusted
   verifierDetail: "signature does not match configured trusted public key"
@@ -93,7 +104,7 @@ caseA_preseededStalePlusUntrustedHandoff:
   padeInvocationLines: 0
   verifiedProfileWritten: false
   bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
-  corruptedEvidenceSigSHA256: 0b32b4ff09cab06b2514b568efedef1c3caf044ef87566697bf8558fc45652f4
+  corruptedEvidenceSigSHA256: 3c7555ab2ea5e72e95a9dae83e79dd337d1f59e6d6ac4f497cf5b46bb52c27eb
   result: pass
 
 caseB_diagnosticSkipClearBeforeVerify:
@@ -115,17 +126,58 @@ caseB_diagnosticSkipClearBeforeVerify:
 caseC_successGateControl:
   purpose: |
     Control that the same harness invokes bind and the child gate only after
-    VERIFY_OK. Child uses fake pade stub (exit 97) so this is not live broker
-    evidence.
-  clearBeforeVerify: true
+    VERIFY_OK. Child uses fake pade stub (expected exit 97) so this is not live
+    broker evidence. Harness uses --expected-child-rc 97.
+  clearBeforeTrustChecks: true
   verifyRc: 0
-  verifiedProfileSHA256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+  verifiedProfileSHA256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
   rcPadeBindInvoked: true
   bindingsAfterSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+  sessionSHA256: 2e4d0b1153f8075cf1f993d35de4dfcbe6acea9d69bf0004f4c56fc0bc0ab9df
   padeChildInvoked: true
-  padeChildArgs: "exec -- github.repo.read -- true"
+  padeChildArgs: "exec -f <session> --bindings <path> --capability github.repo.read -- true"
   padeChildRc: 97
+  expectedChildRc: 97
   liveBrokerProof: false
+  result: pass
+
+caseD_sentinelSignerKeyInHandoff:
+  purpose: |
+    Preseeded success bindings + harmless sentinel signer.key in handoff must
+    clear bindings before refusal, exit nonzero, and skip verifier/bind/child.
+  sentinelContents: SENTINEL_NOT_A_REAL_KEY
+  clearBeforeTrustChecks: true
+  verifyInvoked: false
+  rcPadeBindInvoked: false
+  padeChildInvoked: false
+  bindInvocationLines: 0
+  padeInvocationLines: 0
+  bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  exitNonzero: true
+  result: pass
+
+caseE_sentinelSignerKeyInWorkDir:
+  purpose: |
+    Same as Case D with sentinel at WORK/signer.key rather than handoff/.
+  sentinelContents: SENTINEL_NOT_A_REAL_KEY
+  clearBeforeTrustChecks: true
+  verifyInvoked: false
+  rcPadeBindInvoked: false
+  padeChildInvoked: false
+  bindInvocationLines: 0
+  padeInvocationLines: 0
+  bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  exitNonzero: true
+  result: pass
+
+caseF_unexpectedChildFailurePropagates:
+  purpose: |
+    After VERIFY_OK + bind, an unexpected child exit (42) must STOP without
+    reporting COMPLETE success.
+  childExit: 42
+  harnessExit: 42
+  completeReported: false
+  stopReason: "child_failed rc=42"
   result: pass
 
 whyOuterClearIsRequired:
@@ -133,10 +185,10 @@ whyOuterClearIsRequired:
     rc-pade bind clears its output only when invoked. On verify failure the bind
     helper must not run (015 modules/rc-pade-bindings waits on verify sync).
     Therefore stale nonempty bindings survive unless the outer lifecycle clears
-    them before verify (module.pade dynamic install clear and/or verify-script
-    fail_closed_bindings). Checkpoint 5 Case A demonstrates the required
-    clear-before-verify + no-bind + no-child behavior for the published
-    vocabulary handoff.
+    them before trust checks / verify (module.pade dynamic install clear and/or
+    verify-script fail_closed_bindings). Checkpoint 5 Case A demonstrates the
+    required clear-before-verify + no-bind + no-child behavior; Cases D/E show
+    the same clear happens before signer.key refusal.
 
 intentionallyNotExercisedHere:
   - live Coder template push with corrupted embedded evidence.sig (015 CP5 style)
@@ -146,22 +198,26 @@ intentionallyNotExercisedHere:
 stopCondition:
   question: |
     With preseeded stale bindings and an untrusted handoff, does the reused
-    verify→bind orchestration clear bindings before verify, skip bind, leave
-    empty bindings, and skip child execution?
+    verify→bind orchestration clear bindings before trust checks/verify, skip
+    bind, leave empty bindings, and skip child execution — including when a
+    producer-key sentinel is present?
   result: pass
   reason: |
-    Case A: clear-before-verify to 4d85599c…; evidence_untrusted; bind/child
-    invocation counts 0; empty bindings remain. Case C confirms bind/child are
-    reached only after VERIFY_OK. Live broker remains Checkpoint 6.
+    Case A: clear-before-trust to 4d85599c…; evidence_untrusted; bind/child
+    invocation counts 0; empty bindings remain. Cases D/E: sentinel key paths
+    clear then refuse without verify/bind/child. Case C confirms bind/child are
+    reached only after VERIFY_OK with real CLI argv and expected fake exit 97.
+    Case F propagates unexpected child failure. Live broker remains Checkpoint 6.
 
 result: checkpoint-5-pass
 
 checkpoint5Result: |
   Checkpoint 5 complete as a local orchestration harness reusing the Experiment
-  015 / modules/rc-pade-bindings lifecycle contracts against the published-
-  vocabulary handoff. Preseeded stale bindings + corrupted evidence.sig:
-  bindings cleared before verify, verify failed closed (evidence_untrusted),
-  rc-pade bind not invoked, child/pade not invoked, empty bindings remained.
-  Success-gate control showed bind + child gate only after VERIFY_OK (fake pade;
-  not live broker). Live workspace bindings file was not modified.
+  015 / modules/rc-pade-bindings lifecycle contracts against the generated
+  published-vocabulary handoff. Preseeded stale bindings + corrupted evidence.sig:
+  bindings cleared before trust/verify, verify failed closed, rc-pade bind not
+  invoked, child/pade not invoked. Sentinel signer.key regressions clear then
+  refuse. Success-gate control showed bind + real CLI child gate only after
+  VERIFY_OK (fake pade exit 97; not live broker). Unexpected child failure
+  propagates. Live workspace bindings file was not modified.
   Proceed to Checkpoint 6 only after review.

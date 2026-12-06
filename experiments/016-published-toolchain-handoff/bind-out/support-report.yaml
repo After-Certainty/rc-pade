@@ -4,8 +4,7 @@ profile: exp016-published-source-control
 complete: true
 conditions:
     - index: 0
-      label: application-source
-      name: application-source
+      label: condition[0]
       kind: rc.source_control
       interfaceType: git
       optional: false
