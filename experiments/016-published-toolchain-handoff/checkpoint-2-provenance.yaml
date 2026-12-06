@@ -1,0 +1,153 @@
+# Experiment 016 — Checkpoint 2: published producer path.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoint: experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+
+recordedUtc: 2026-12-06T22:15:42Z
+
+producer:
+  implementation: runtimeconditions/rc-demos validated-profile-handoff
+  repository: https://github.com/runtimeconditions/rc-demos.git
+  tag: v0.1.0
+  commit: 8d1231b73a471e2d2b5fa272719aac235bef95f6
+  package: validated-profile-handoff/
+  commands:
+    validate: validated-profile-handoff/cmd/validate
+    keygen: validated-profile-handoff/cmd/keygen
+  format: rc-demos-handoff-experiment-1
+  signatureAlgorithm: Ed25519 detached over exact evidence.json bytes
+  catalogMode: published HTTPS (empty -catalog; no offline fixtures; no adapted catalog)
+  producerExecutableSHA256: 12f9d068274f23910a61f7ebafc86853787c914c2955fa3b9b4fbd39801fd6c5
+  note: |
+    producer_sha256 is the digest of the built validate binary that signed this
+    bundle (go build ./cmd/validate at rc-demos v0.1.0). It is inspectable
+    identity, not remote attestation.
+
+validator:
+  identity: runtimeconditions/rc-cli/profile-validate
+  rcCli:
+    version: v0.6.0
+    commit: 5c03a31f27b1ebbb36c32196137cc56ec76e1bb5
+    install: portable-profile/scripts/install-rc.sh (archive SHA-256 verified)
+    executableSHA256: 6c5220f25c1861764863fe3e1b9fcf037234bf1982bbed9ae7f8d8de205ca749
+    pathAtCapture: /home/ksteffe/.cache/rc-demos/rc-cli/v0.6.0/linux-amd64/bin/rc
+  completedCalls:
+    - snapshot published extension closure
+    - rc profile validate --catalog
+
+profile:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/profile.yaml
+  identity: Experiment 016 Checkpoint 2 minimal published-vocabulary Profile
+  purpose: |
+    PADE-relevant positive case for the published-toolchain success path.
+    Uses kind rc.source_control with github provider and fetch/pull/push access
+    so a later operator policy can project github.repo.read and github.repo.write.
+  bytes: 699
+  sha256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+  kind: rc.source_control
+  interfaceType: git
+  provider: github
+  access: [fetch, pull, push]
+  extensionReference: https://runtimeconditions.io/extensions/rc/source-control:0.1.0
+  historicalCaseAUnchanged: true
+  note: |
+    Not a modification of Experiment 014 Case A. Case A remains historical
+    evidence under experiments/014-signed-validation-handoff/producer-bundle/
+    and does not satisfy Experiment 016 published-toolchain success.
+
+publishedClosure:
+  source: live HTTPS retrieval by validated-profile-handoff producer
+  adaptedCatalogUsed: false
+  extensions:
+    - id: https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml
+      sha256: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059
+      bytes: 1941
+      declaredKind: rc.source_control
+      matchesCheckpoint1PublishedDigest: true
+      checkpoint1RecordedSHA256: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059
+
+recordedBundle:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/
+  files:
+    - profile.yaml
+    - evidence.json
+    - evidence.sig
+    - trusted.pub
+    - extensions/fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059.yaml
+  privateKeyRecorded: false
+  verification:
+    method: handoff.Verify(bundle, trusted.pub)
+    result: VERIFY_OK
+    returnedProfileSHA256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+
+evidence:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/evidence.json
+  experiment: rc-demos-handoff-experiment-1
+  profile_sha256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+  validator: runtimeconditions/rc-cli/profile-validate
+  validator_sha256: 6c5220f25c1861764863fe3e1b9fcf037234bf1982bbed9ae7f8d8de205ca749
+  producer_sha256: 12f9d068274f23910a61f7ebafc86853787c914c2955fa3b9b4fbd39801fd6c5
+  completed_calls:
+    - snapshot published extension closure
+    - rc profile validate --catalog
+  resolved_extensions:
+    - id: https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml
+      sha256: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059
+
+trustMaterial:
+  publicKeyPath: experiments/016-published-toolchain-handoff/producer-bundle/trusted.pub
+  algorithm: Ed25519
+  publicKeyBytes: 32
+  publicKeySHA256: 854f876794dff01a3fa950b2f566e5cab10b75742e5b43013262852b431c5a77
+  publicKeyHex: 8686d10f24b39db66caf999a4466ce4fca83974fc1816e12e124d87b47e2c641
+  privateKeyRecorded: false
+  note: |
+    Fresh Experiment 016 trust ceremony (not the Experiment 014 key).
+    trusted.pub is recorded as the verifier key for this bundle. Do not
+    establish production trust by accepting a public key from the same
+    untrusted download as its evidence. Private signing key remains only
+    under .work/experiment-016/keys/ and is not recorded in the repository.
+
+caseACatalogGap:
+  status: stillOpenForHistoricalCaseA
+  publishedToolchainSuccessPath: |
+    Satisfied for this checkpoint by the new rc.source_control Profile above.
+    Historical Case A (kind source_control + adapted catalog) remains excluded
+    from the 016 success criterion and was not modified.
+
+downstreamNoteForLaterCheckpoints: |
+  Operator ProjectionPolicy must match kind rc.source_control (exact string),
+  not the historical source_control used by Experiments 014/015 policies.
+  Checkpoint 4 should use a policy with match.kind: rc.source_control.
+
+stopCondition:
+  question: |
+    Did an unmodified published HTTPS closure validate a PADE-relevant Profile
+    without catalog adaptation, and do closure digests match Checkpoint 1?
+  result: pass
+  reason: |
+    rc-demos v0.1.0 validate with rc-cli v0.6.0 accepted the Profile against a
+    live HTTPS snapshot whose sole closure member is published source-control
+    0.1.0 at digest fbb3b7aa… (matches Checkpoint 1). No adapted catalog.
+    handoff.Verify returned VERIFY_OK for the recorded public bundle.
+
+liveExecution: none
+coderTemplate: none
+rcPadeBind: none
+broker: none
+
+checkpoint2Result: |
+  Checkpoint 2 complete. Produced and verified a signed published-vocabulary
+  handoff for a new minimal Profile (kind rc.source_control) using rc-demos
+  validated-profile-handoff at v0.1.0 and checksum-verified rc-cli v0.6.0.
+  Extension closure digest matches Checkpoint 1 published pin. Historical
+  Experiment 014 Case A was left unchanged and is not the 016 success path.
+  Public artifacts under producer-bundle/; private signing key not recorded.
+  Proceed to Checkpoint 3 (independent handoff verification / negative cases)
+  only after review.

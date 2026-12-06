@@ -1,0 +1,145 @@
+# Experiment 016 — Checkpoint 3: independent handoff verification.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Local verification only — no Coder template, rc-pade bind, or broker exercise.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+
+recordedUtc: 2026-12-06T22:20:00Z
+
+scope:
+  mode: independent-handoff-verification
+  independentOfRcPade: true
+  liveCoder: false
+  rcPadeBind: false
+  broker: false
+
+verifier:
+  implementation: runtimeconditions/rc-demos validated-profile-handoff/handoff.Verify
+  repository: https://github.com/runtimeconditions/rc-demos.git
+  tag: v0.1.0
+  commit: 8d1231b73a471e2d2b5fa272719aac235bef95f6
+  helper: experiments/016-published-toolchain-handoff/verify-handoff/main.go
+  trustAnchor: experiments/016-published-toolchain-handoff/producer-bundle/trusted.pub
+  trustAnchorSHA256: 854f876794dff01a3fa950b2f566e5cab10b75742e5b43013262852b431c5a77
+  note: |
+    Public key is operator/experiment trust policy, never accepted from the
+    untrusted bundle as the trust anchor.
+
+inputBundle:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/
+  fromCheckpoint: 2
+  profileSHA256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+  publishedClosure:
+    - id: https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml
+      sha256: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059
+      matchesCheckpoint2: true
+
+successPath:
+  result: VERIFY_OK
+  verifyRc: 0
+  failureClass: none
+  verifiedProfile:
+    path: experiments/016-published-toolchain-handoff/verified-profile.yaml
+    sha256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+    bytes: 699
+    identicalToProducerBundleProfile: true
+  verifiedExtensionDigestsMatchCheckpoint2: true
+  note: |
+    Exact verified Profile bytes emitted for later rc-pade bind
+    (--verified-profile). No semantic re-validation or projection here.
+
+negativeCases:
+  tamperedProfile:
+    how: |
+      Copy bundle; change workload.version experiment-016 → experiment-01x
+      (valid YAML envelope, same byte length); verify against trusted.pub.
+    profileShaBefore: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+    profileShaAfter: f0a6f8c76b4d3ffb48b576fca07e86019080a202a58bdc2ed1e54a3f3d7ab8eb
+    verifyRc: 1
+    failureClass: untrusted_handoff
+    verifierCategory: profile_digest_mismatch
+    detail: "Profile bytes differ from signed evidence"
+    verifiedProfileWritten: false
+    result: pass
+
+  tamperedExtension:
+    how: |
+      Flip last byte of published source-control extension blob under the
+      evidenced filename fbb3b7aa….yaml; verify against trusted.pub.
+    extensionFile: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059.yaml
+    contentShaAfter: 30fb5fa5c32e4a49fa90d0ad1c86ffd73119be68a02506ff1163e66e7e5d004f
+    verifyRc: 1
+    failureClass: untrusted_handoff
+    verifierCategory: extension_mismatch
+    detail: |
+      missing or changed content for
+      https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml
+    verifiedProfileWritten: false
+    result: pass
+
+  untrustedSigner:
+    how: verify good Checkpoint 2 handoff against a random 32-byte public key
+    wrongPubSHA256: 31baf49a4d4a5c28cde70176d907a0527065fd97bc37cc51c17aed5b1862d321
+    wrongPubHex: de0adb98c0863a0c937f4dcaec084ec2c36d227ab6d4be7835c4d00e70304627
+    verifyRc: 1
+    failureClass: untrusted_handoff
+    verifierCategory: evidence_untrusted
+    detail: "signature does not match configured trusted public key"
+    verifiedProfileWritten: false
+    result: pass
+
+  corruptedSignature:
+    how: XOR first byte of evidence.sig (still 64 bytes); verify against trusted.pub
+    verifyRc: 1
+    failureClass: untrusted_handoff
+    verifierCategory: evidence_untrusted
+    detail: "signature does not match configured trusted public key"
+    verifiedProfileWritten: false
+    result: pass
+    note: |
+      Supporting evidence for evidence_untrusted alongside untrustedSigner.
+      Required CP3 negatives are tampered Profile, tampered extension, and
+      untrusted signer; this case shares the same verifier category.
+
+distinctFailureClassesObserved:
+  - untrusted_handoff / profile_digest_mismatch
+  - untrusted_handoff / extension_mismatch
+  - untrusted_handoff / evidence_untrusted
+
+intentionallyNotExercisedHere:
+  - rc-pade bind / projection policy (Checkpoint 4)
+  - fail-closed orchestration lifecycle with stale bindings (Checkpoint 5)
+  - live PADE Consumer / broker authorize-deny (Checkpoint 6)
+  - platform_unsupported after trusted verify (belongs with bind/policy)
+
+stopCondition:
+  question: |
+    Does independent handoff.Verify accept the Checkpoint 2 published-vocabulary
+    bundle, emit exact Profile bytes, confirm published extension digests, and
+    reject tampered Profile, tampered extension, and untrusted signer?
+  result: pass
+  reason: |
+    Success path VERIFY_OK with verified-profile.yaml digest matching Checkpoint 2
+    profile and published source-control digest fbb3b7aa…. All three required
+    negatives failed closed with distinct verifier categories; no verified
+    Profile written on failure.
+
+result: checkpoint-3-pass
+
+checkpoint3Result: |
+  Checkpoint 3 complete as independent verification only. Accepted the
+  Checkpoint 2 published-vocabulary handoff under the experiment trusted.pub,
+  emitted exact verified Profile bytes (0e21beef… / 699 bytes) for later bind,
+  and confirmed the resolved extension digest matches the Checkpoint 2 / 1
+  published pin. Rejected tampered Profile (profile_digest_mismatch), tampered
+  extension (extension_mismatch), and untrusted signer / corrupted signature
+  (evidence_untrusted). No rc-pade, Coder, or broker involvement.
+  Proceed to Checkpoint 4 only after review.

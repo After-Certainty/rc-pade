@@ -1,0 +1,8 @@
+{
+  "provider": "broker",
+  "broker": {
+    "endpoint": "https://pade-broker-754719312452.us-central1.run.app",
+    "audience": "https://pade-broker-754719312452.us-central1.run.app",
+    "identity": "gce"
+  }
+}

@@ -1,0 +1,22 @@
+apiVersion: runtimeconditions.io/v1alpha1
+kind: RuntimeConditionsProfile
+metadata:
+    name: exp016-published-source-control
+    labels:
+        experiment.runtimeconditions.io/id: "016"
+        tooling.runtimeconditions.io/generated-by: experiment-016-checkpoint-2
+workload:
+    uri: https://github.com/After-Certainty/rc-pade/tree/main/experiments/016-published-toolchain-handoff
+    version: experiment-016
+extensions:
+    - https://runtimeconditions.io/extensions/rc/source-control:0.1.0
+conditions:
+    - name: application-source
+      kind: rc.source_control
+      interface:
+        type: git
+        provider: github
+        access:
+            - fetch
+            - pull
+            - push

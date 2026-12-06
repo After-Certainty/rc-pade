@@ -1,0 +1,203 @@
+# Experiment 016 — Checkpoint 4: released rc-pade bind.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Local bind only — no Coder orchestration lifecycle or live broker authorize/deny.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
+
+recordedUtc: 2026-12-06T22:24:58Z
+
+scope:
+  mode: released-rc-pade-bind
+  liveCoder: false
+  brokerAuthorizeDeny: false
+  note: |
+    Broker endpoint/audience in broker_binding.json are non-secret configuration
+    reused from Experiments 012–015. Checkpoint 4 does not exercise pade exec or
+    broker authorization.
+
+releasedBinary:
+  version: v0.1.0
+  commit: b06d4295b5d7f596eb17d4c092b6546352329e50
+  buildTimeUtc: 2026-12-06T20:44:19Z
+  install: "VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh"
+  installResult: "rc-pade-v0.1.0-linux-amd64.tar.gz: OK"
+  versionOutput: "v0.1.0 (b06d429, built 2026-12-06T20:44:19Z)"
+  archiveSHA256LinuxAmd64: ffe7d8ab8a7725855b13be656def5f013ff6c8ed93cc739ece98cfde9185598b
+  installedBinarySHA256: eb8694078457f15999fab511d2f0b0d3401fc91e917b8256b1a364687e50e8b7
+  sourceBuilt: false
+
+inputs:
+  verifiedProfile:
+    path: experiments/016-published-toolchain-handoff/verified-profile.yaml
+    sha256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+    bytes: 699
+    fromCheckpoint: 3
+  operatorInputs:
+    path: experiments/016-published-toolchain-handoff/operator-inputs/
+    policy:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/policy.yaml
+      sha256: f726373b243074d45928a1f009ff3a37127d4a3f6ea4d5a3011c7c218cf622dc
+      matchKind: rc.source_control
+      matchInterfaceType: git
+      note: exact kind string differs from historical Experiments 014/015 source_control policies
+    allowCapabilities:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/allow-capabilities.txt
+      sha256: 152d75d84cfffb6aa04e21658ae207a7dd4c092a0f2e4d2a762e784ba71b009c
+      values: [github.repo.read, github.repo.write]
+      matchesExperiment015AllowlistDigest: true
+    brokerBinding:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/broker_binding.json
+      sha256: d2aeb7ea2e857de1c7e0a253456419df7bc45292c33ce3d420488bc5f9f8b899
+      provider: broker
+      endpoint: https://pade-broker-754719312452.us-central1.run.app
+      audience: https://pade-broker-754719312452.us-central1.run.app
+      identity: gce
+      containsSecrets: false
+
+successPath:
+  command: |
+    rc-pade bind
+      --verified-profile verified-profile.yaml
+      --policy operator-inputs/policy.yaml
+      --broker-binding operator-inputs/broker_binding.json
+      --allow-capabilities github.repo.read,github.repo.write
+      --output .../bindings.yaml
+      --session-out .../development-session.yaml
+      --support-report .../support-report.yaml
+  exitCode: 0
+  stdout: "rc-pade: wrote 2 broker-only capability bindings"
+  bindings:
+    path: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+    sha256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    mode: "0600"
+    capabilityNames: [github.repo.read, github.repo.write]
+    allBrokerBound: true
+    noCredentialMaterial: true
+    matchesExperiment014And015BindingsDigest: true
+  developmentSession:
+    path: experiments/016-published-toolchain-handoff/bind-out/development-session.yaml
+    sha256: 3f9675e5d778bbb0dd1b79f59da3a7c4f130fefa301c0896ad6d1d70e500fe97
+    mode: "0600"
+    intentOnly: true
+  supportReport:
+    path: experiments/016-published-toolchain-handoff/bind-out/support-report.yaml
+    sha256: fb8ba9b2107c15bed62da2187a6dfd36adb49d1d72babf87a9ec9ef804968a59
+    complete: true
+    outcome: supported_projected
+    kindObserved: rc.source_control
+  result: pass
+
+emptyBindingsOnFailure:
+  exactBytes: |
+    version: "0.1"
+    capabilities: {}
+  sha256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  note: |
+    Digest of the exact revoke/empty document written by released rc-pade v0.1.0
+    bind before input processing. Distinct from Experiment 015's recorded
+    module.pade dynamic-mode placeholder digest (d055820d…); both are empty
+    capability maps, but byte formatting/provenance differs.
+
+failClosedCases:
+  unsupportedEmptyRules:
+    how: |
+      Preseed success bindings (4ce490e5…); bind verified Profile with
+      ProjectionPolicy rules: [].
+    exitCode: 1
+    stderr: |
+      unsupported Runtime Conditions demand: no projection rule matches
+      application-source (rc.source_control/git)
+    bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    supportReportOutcome: unsupported_required
+    result: pass
+
+  historicalKindMismatch:
+    how: |
+      Preseed success bindings; bind verified rc.source_control Profile with a
+      historical-style policy matching kind source_control (unnamespaced).
+    exitCode: 1
+    stderr: |
+      unsupported Runtime Conditions demand: no projection rule matches
+      application-source (rc.source_control/git)
+    bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    supportReportOutcome: unsupported_required
+    demonstrates: |
+      Released projector match is exact on kind string. Published vocabulary
+      requires operator policy match.kind: rc.source_control.
+    result: pass
+
+  malformedVerifiedProfile:
+    how: |
+      Preseed success bindings; pass malformed YAML as --verified-profile.
+    exitCode: 1
+    stderrContains: "verified Profile: parse"
+    bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    result: pass
+
+optionalConditionHandling:
+  note: |
+    Diagnostic only — uses a synthetic Profile with an extra optional api/http
+    Condition. Not the published-toolchain success-path Profile bytes.
+  continueMode:
+    onUnsupportedOptional: continue
+    exitCode: 0
+    bindingsSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    continuedDespiteUnsupportedOptional: true
+    outcomes: [supported_projected, unsupported_optional]
+    result: pass
+  defaultFailMode:
+    onUnsupportedOptional: fail (default)
+    how: preseed success bindings; same synthetic Profile; policy without continue
+    exitCode: 1
+    stderrContains: "no projection rule matches diagnostic-http (api/http)"
+    bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    supportReportIncludes: unsupported_optional
+    result: pass
+
+separationObserved:
+  - RC handoff trust established in Checkpoints 2–3 (not re-checked by bind)
+  - Platform support / projection decided by operator policy here
+  - Broker authorization not exercised (Checkpoint 6)
+  - Provider fulfillment not exercised
+
+intentionallyNotExercisedHere:
+  - fail-closed orchestration lifecycle (empty before verify; no bind/child on
+    untrusted handoff) — Checkpoint 5
+  - live PADE Consumer / pade exec authorize-deny — Checkpoint 6
+  - Coder template / modules/rc-pade-bindings packaging
+
+stopCondition:
+  question: |
+    Does checksum-verified rc-pade v0.1.0 bind the Checkpoint 3 verified
+    published-vocabulary Profile under an rc.source_control operator policy,
+    emit broker-only github.repo.read/write bindings, and leave empty bindings
+    on bind-input failure — including optional Condition handling?
+  result: pass
+  reason: |
+    Released binary installed via install-release.sh (archive OK). Success bind
+    wrote bindings digest 4ce490e5… matching Experiments 014/015. Fail-closed
+    empty bindings (4d85599c…) after unsupported, kind-mismatch, and malformed
+    inputs. Optional continue vs default-fail demonstrated on a labeled
+    diagnostic Profile.
+
+result: checkpoint-4-pass
+
+checkpoint4Result: |
+  Checkpoint 4 complete. Installed released rc-pade v0.1.0 via checksum-verified
+  scripts/install-release.sh (not source-built). Bound Checkpoint 3 verified
+  Profile bytes with operator policy match.kind rc.source_control to broker-only
+  github.repo.read/write bindings (digest matches 014/015). Demonstrated
+  fail-closed empty bindings on unsupported demand, historical source_control
+  kind mismatch, and malformed Profile. Demonstrated optional Condition
+  continue vs default-fail on a diagnostic Profile. No Coder lifecycle or live
+  broker authorize/deny yet.
+  Proceed to Checkpoint 5 only after review.

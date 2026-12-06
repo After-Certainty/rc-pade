@@ -1,0 +1,34 @@
+# Experiment 016 Checkpoint 4 — operator ProjectionPolicy for published vocabulary.
+# Match kind is rc.source_control (exact string), not historical source_control.
+apiVersion: rc-pade.local/v1alpha1
+kind: ProjectionPolicy
+rules:
+  - match:
+      kind: rc.source_control
+      interfaceType: git
+    require:
+      - path: interface.provider
+        equals: github
+    project:
+      - when:
+          - path: interface.access
+            contains: fetch
+        capability: github.repo.read
+        access: read
+      - when:
+          - path: interface.access
+            contains: pull
+        capability: github.repo.read
+        access: read
+      - when:
+          - path: interface.access
+            contains: push
+        capability: github.repo.write
+        access: write
+      - when:
+          - path: interface.access
+            contains: clone
+        capability: github.repo.read
+        access: read
+    cover:
+      - interface.access

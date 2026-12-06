@@ -1,0 +1,158 @@
+# Experiment 016 — Checkpoint 6: released PADE Consumer + live broker.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Live execution against the existing deployed broker. Broker policy unchanged.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 0a118743ba35ef5616c7570a89b5385d3c3c45b1
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-4-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-5-provenance.yaml
+
+recordedUtc: 2026-12-06T22:31:42Z
+
+scope:
+  mode: live-broker-authorize-deny
+  brokerPolicyChanged: false
+  publishedVocabularySuccessPath: true
+  note: |
+    Bindings produced in Checkpoint 4 from Checkpoint 3 verified Profile
+    (kind rc.source_control) via released rc-pade v0.1.0. Live fulfillment
+    uses released PADE v0.4.1 against the deployed broker already proven in
+    Experiments 012–015.
+
+coder:
+  workspaceName: gcp-dev
+  hostname: coder-ksteffe-gcp-dev-root
+  identityPath: gce
+
+pade:
+  tag: v0.4.1
+  commit: 05fb036
+  binary: /home/ksteffe/.local/bin/pade
+  versionOutput: "pade version v0.4.1 (05fb036, built 2026-10-27T16:26:17Z)"
+  binarySHA256: f960542d3f2d61e7e26b9c5c22dfb57fd5abdc157d83f6b0fd52d1ad2afd2564
+  releaseUrl: https://github.com/After-Certainty/pade/releases/tag/v0.4.1
+  selectedOverV042: true
+  sourceBuilt: false
+
+broker:
+  endpoint: https://pade-broker-754719312452.us-central1.run.app
+  audience: https://pade-broker-754719312452.us-central1.run.app
+  identity: gce
+
+pathProvenance:
+  trustRoot: signed published-vocabulary handoff (Checkpoints 2–3)
+  bindingPath:
+    - verified-profile.yaml (0e21beef…)
+    - operator policy match.kind rc.source_control
+    - released rc-pade v0.1.0 bind --verified-profile
+    - bind-out/bindings.yaml
+  profileSHA256: 0e21beef5d31efa10b17af8b57f2b706efbf1b7b67ae0d76df5d03c0093c0f7e
+  sessionManifest: experiments/016-published-toolchain-handoff/bind-out/development-session.yaml
+  sessionSHA256: 3f9675e5d778bbb0dd1b79f59da3a7c4f130fefa301c0896ad6d1d70e500fe97
+  bindings:
+    path: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+    mode: "0600"
+    sha256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    capabilityNames: [github.repo.read, github.repo.write]
+    matchesExperiment014And015BindingsDigest: true
+    noCredentialMaterial: true
+
+simulatedLocalChecks:
+  note: |
+    validate / plan / capabilities are side-effect free and do not probe the
+    broker or resolve credentials. They are not live authorization evidence.
+  validate:
+    exitCode: 0
+    result: "DevelopmentSession/exp016-published-source-control is valid"
+  plan:
+    exitCode: 0
+    bothCapabilitiesBound: true
+    status: configured
+    messageContains: "availability unknown until runtime"
+  capabilities:
+    exitCode: 0
+    bothBound: true
+
+ambientCredentialsBeforeExec:
+  GITHUB_TOKEN: unset
+  GH_TOKEN: unset
+  AWS_ACCESS_KEY_ID: unset
+  AWS_SECRET_ACCESS_KEY: unset
+  AWS_SESSION_TOKEN: unset
+  gh_hosts_yml: present
+  aws_credentials_file: absent
+  note: |
+    gh hosts.yml exists in this workspace but ambient GITHUB_TOKEN/GH_TOKEN
+    were unset. Live Material came from pade exec broker injection into the
+    child only.
+
+liveExecution:
+  github.repo.read:
+    result: authorized
+    simulated: false
+    probe: After-Certainty/after-certainty
+    childObservation: "repo_full_name=After-Certainty/after-certainty"
+    childTool: pade examples/demo-project/scripts/github-repo-meta (observation normalized)
+    stderrNotice: "Injecting capabilities: github.repo.read (broker)"
+    tokenPresentInChildOnly: true
+    tokenValueRecorded: false
+    padeExecExit: 0
+  github.repo.write:
+    result: broker-denied
+    simulated: false
+    padeExec: "broker resolve denied (http 403)"
+    childDidNotRun: true
+    writeChildMarkerCreated: false
+    padeExecExit: 1
+
+parentAfterExec:
+  GITHUB_TOKEN: unset
+  GH_TOKEN: unset
+
+authorizationBoundary:
+  unchangedFromExperiments011And013And014And015: true
+  brokerPolicyUnchanged: true
+  note: |
+    Published-vocabulary Profile (rc.source_control) projected by released
+    rc-pade v0.1.0 to the same broker-only binding digest as Experiments
+    014/015. Live GCE subject still receives github.repo.read and is denied
+    github.repo.write. Local binding ≠ broker authorization.
+
+safety:
+  durableProviderCredentialsInWorkspace: false
+  durableCredentialsInBindingsFile: false
+  rawGoogleTokenRecorded: false
+  numericGoogleSubjectRecorded: false
+  githubTokenRecorded: false
+  privateSigningKeyRecorded: false
+  liveWorkspaceCoderBindingsUntouched: true
+
+stopCondition:
+  question: |
+    Does released PADE v0.4.1, using Checkpoint 4 published-vocabulary bindings,
+    get live github.repo.read authorization and github.repo.write denial from
+    the existing deployed broker without policy changes?
+  result: pass
+  reason: |
+    Live pade exec read returned repo_full_name=After-Certainty/after-certainty
+    (exit 0); write received broker resolve denied (http 403) with child not
+    run (exit 1). validate/plan explicitly distinguished as non-live.
+
+result: checkpoint-6-pass
+
+checkpoint6Result: |
+  Checkpoint 6 complete as live broker evidence. Released PADE v0.4.1 consumed
+  Checkpoint 4 bindings from the published rc.source_control success path.
+  github.repo.read authorized (After-Certainty/after-certainty metadata);
+  github.repo.write denied (HTTP 403); child did not run on deny. Ambient
+  provider tokens unset in parent before/after. Broker policy unchanged.
+  Optional Checkpoint 7 adversarial matrix and Checkpoint 8 index reconciliation
+  remain after review.
