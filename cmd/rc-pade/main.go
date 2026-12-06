@@ -10,6 +10,7 @@ import (
 
 	"github.com/After-Certainty/rc-pade/internal/model"
 	"github.com/After-Certainty/rc-pade/internal/projector"
+	"github.com/After-Certainty/rc-pade/internal/version"
 	"gopkg.in/yaml.v3"
 )
 
@@ -20,6 +21,8 @@ func main() {
 	}
 
 	switch os.Args[1] {
+	case "--version", "-version":
+		fmt.Println(version.String())
 	case "generate":
 		runGenerate(os.Args[2:])
 	case "bind":
@@ -162,6 +165,7 @@ func fatal(err error) {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage:")
+	fmt.Fprintln(os.Stderr, "  rc-pade --version")
 	fmt.Fprintln(os.Stderr, "  rc-pade generate --profile runtime-conditions.yaml --policy policy.yaml [--name session-name] [--support-report report.yaml]")
 	fmt.Fprintln(os.Stderr, "  rc-pade bind --verified-profile verified-profile.yaml --policy policy.yaml --broker-binding broker.json --allow-capabilities cap.one,cap.two --output /absolute/bindings.yaml [--session-out /absolute/session.yaml] [--support-report report.yaml]")
 }

@@ -1,4 +1,5 @@
 /bin/
+/dist/
 # Built CLI binary at repo root (do not ignore cmd/rc-pade/).
 /rc-pade
 .DS_Store
