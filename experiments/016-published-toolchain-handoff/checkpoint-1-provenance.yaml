@@ -1,0 +1,209 @@
+# Experiment 016 — Checkpoint 1: reconcile publications and document the plan.
+# Documentation / inspection only. No producer, verifier, or Coder integration changes.
+# Never records private signing keys, JWTs, GitHub tokens, AWS secrets,
+# account IDs, or numeric Google subjects.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: docs/experiment-016-published-toolchain-handoff
+  baseMainCommit: b06d4295b5d7f596eb17d4c092b6546352329e50
+  commitAtCapture: b2ee2d9a75656461ffd899ecb161fb0d3fd855cd
+  commitAtCaptureNote: |
+    Documentation commit on docs/experiment-016-published-toolchain-handoff
+    that introduced this runbook and Checkpoint 1 provenance. baseMainCommit
+    remains the origin/main tip when the branch was created.
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  release:
+    version: v0.1.0
+    url: https://github.com/After-Certainty/rc-pade/releases/tag/v0.1.0
+    commit: b06d4295b5d7f596eb17d4c092b6546352329e50
+    buildTimeUtc: 2026-12-06T20:44:19Z
+    go: go1.26.10 linux/amd64
+    gototoolchain: local
+    install: "VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh"
+    bindVerifiedProfilePresent: true
+    sha256:
+      linux-amd64: ffe7d8ab8a7725855b13be656def5f013ff6c8ed93cc739ece98cfde9185598b
+      linux-arm64: ed96d66d2eda461ba7cc178d55d5e46749580ff6ad3e75352aba641c3afb3e46
+      darwin-amd64: 06413f377cc80742523af3faee23c2c7b08a3be3887de544d2156e331bad3930
+      darwin-arm64: a45699a2957fe37f80838c75ef503b9a5ff9209c1e97a313339ac01cca1f4e28
+  dependency:
+    experiment: 015-pade-coder-rc-pade-bind-dogfood
+    status: complete on main
+    reusableMechanism: |
+      signed RC handoff verify → verified Profile → rc-pade bind →
+      module-managed PADE bindings → PADE v0.4.1 → deployed broker
+    newVariableIntroducedHere: |
+      compose published RC tooling/catalog, released rc-pade v0.1.0 binary,
+      and released PADE Consumer instead of source/git-built adapters
+
+recordedUtc: 2026-12-06T21:44:56Z
+
+pade:
+  version: v0.4.1
+  releaseUrl: https://github.com/After-Certainty/pade/releases/tag/v0.4.1
+  liveProvenInExperiments: [012, 013, 014, 015]
+  sha256:
+    linux-amd64: 1a1832ba627657a00f655312d5fb71894a2c4527edeb43e89b3ded49335fe09b
+    linux-arm64: 162f7032a4e4a2ba16efa6ed96cdc571ac79d1999d9d2e1f0e50f66b3a351440
+    darwin-arm64: a32fc54b3cab57ef9e19c4fa1d1579f035b238518290a94e08d6b253b4e195f0
+  v042:
+    exists: true
+    releaseUrl: https://github.com/After-Certainty/pade/releases/tag/v0.4.2
+    selectedFor016: false
+    reason: |
+      Go 1.26.11 security-only bump; not live-proven against the GCE broker
+      path. Coder Registry module still defaults to v0.4.1. Checkpoint 1 keeps
+      the proven Consumer pin.
+
+rcDemos:
+  repository: https://github.com/runtimeconditions/rc-demos.git
+  tag: v0.1.0
+  commit: 8d1231b73a471e2d2b5fa272719aac235bef95f6
+  tagObject: 931884d3ea923a6e89c36470240152b08e68bc87
+  githubReleaseAssets: none
+  prsMerged:
+    - number: 6
+      title: chore: migrate demo dependencies and expose published catalog validation
+      mergedAt: 2026-11-22T16:18:06Z
+      url: https://github.com/runtimeconditions/rc-demos/pull/6
+    - number: 10
+      title: Move the request-logger apps to the published binding packages
+      mergedAt: 2026-11-21T19:32:55Z
+      url: https://github.com/runtimeconditions/rc-demos/pull/10
+  validatedProfileHandoff:
+    path: validated-profile-handoff/
+    publishedMigration: validated-profile-handoff/PUBLISHED-MIGRATION.md
+    evidenceFormat: experimental (not an RC schema)
+    standaloneBinaryRelease: false
+    documentedToolPins:
+      rcCli: v0.6.0
+      goProfilerBundled: v0.8.0
+      coreSchema: "0.4.0"
+      extensionDefinitions: v1alpha2
+      handoffGoToolchain: "1.27.4"
+
+rcCli:
+  handoffDocumentedPin: v0.6.0
+  publishedAt: 2026-11-18T13:08:26Z
+  newerAvailableAtCapture: v0.6.3
+  checkpoint1Decision: keep v0.6.0 as documented handoff pin unless later reproduce forces a recorded bump
+
+extensionSurface:
+  authoritativeSource: https://github.com/runtimeconditions/extensions
+  publicViewer: https://extensions.runtimeconditions.io
+  viewerRepository: https://github.com/runtimeconditions/extension-registry
+  viewerRole: documentation and discovery only; not a new resolution protocol
+  resolution: |
+    HTTPS retrieval of immutable versioned definition URLs via rc profile
+    validate --catalog (or equivalent producer snapshot); fail closed; no
+    silent local fallback
+  publishedDefinitionsChecked:
+    - url: https://runtimeconditions.io/extensions/rc/common-integrations/v1alpha2/runtimeconditions.extension.yaml
+      httpStatus: 200
+      sha256: c3298bde1c5e23a938cbd5ab6334ae5442aec577b9a9cc3b9787904f6499da33
+      bytes: 5833
+    - url: https://runtimeconditions.io/extensions/rc/env-configuration/v1alpha2/runtimeconditions.extension.yaml
+      httpStatus: 200
+      sha256: f1a1066fce33bb43362d7d3ac085694503eccef2e05aa0d3d52e514eb5d67353
+      bytes: 8256
+    - url: https://runtimeconditions.io/extensions/rc/source-control/0.1.0/runtimeconditions.extension.yaml
+      httpStatus: 200
+      sha256: fbb3b7aae22a43d25528a57ebfe691aa4685c719f020eb1c978d599fedfac059
+      bytes: 1941
+      declaredKind: rc.source_control
+    - url: https://runtimeconditions.io/extensions/aws/s3/0.1.0/runtimeconditions.extension.yaml
+      httpStatus: 200
+      sha256: 47134ca73688bf108670f6c678b46bb893fe5c90403be9dabb773081715e0717
+      bytes: 34153
+  legacyUrlChecked:
+    - url: https://runtimeconditions.io/extensions/source-control/0.1.0/runtimeconditions.extension.yaml
+      httpStatus: 404
+      note: Experiment 009-era path without /rc/ namespace prefix no longer resolves
+
+caseACatalogGap:
+  status: stillOpen
+  summary: |
+    Published source-control 0.1.0 still declares kind rc.source_control.
+    Experiment 014 Case A Profile used unnamespaced source_control and required
+    a private producer catalog adaptation for stock validation. Checkpoint 1
+    does not claim stock catalog validation of Case A without adaptation.
+  inheritedFrom: experiments/014-signed-validation-handoff
+
+padeCoder:
+  repository: https://github.com/After-Certainty/pade-coder.git
+  mainHeadAtCapture: 075e781d247f475a0b1386197d55eb781f40c294
+  moduleRcPadeBindings:
+    experiment015Pin: c40ba8c49c987f7b2ea9c1e42eb40fd6c36630a5
+    registryEntry: none
+    distribution: git commit pin (experimental relative to Registry)
+  modulePade:
+    registryAddress: registry.coder.com/after-certainty/pade/coder
+    registryVersion: "1.0.0"
+    coderRegistryPR: https://github.com/coder/registry/pull/1166
+    mergedAt: 2026-12-02T16:28:07Z
+    scopeFor016: subsequent context only (pade-coder Experiment 003)
+    liveGceBrokerProofForRegistryPath: pending per PR #1166 body
+
+publishedVersusExperimental:
+  released:
+    - rc-pade v0.1.0 binary + SHA256SUMS
+    - PADE v0.4.1 binary + SHA256SUMS
+    - rc-cli v0.6.0 (and newer published CLIs)
+    - extension definition documents at versioned HTTPS URLs
+  experimentalOrCommitPinned:
+    - signed handoff evidence format
+    - validated-profile-handoff verifier (no standalone binary)
+    - pade-coder/modules/rc-pade-bindings git consumption
+    - any retained Experiment 014 producer catalog adaptation for Case A
+
+localPublishedFixture:
+  path: testdata/published/request-logger-http.profile.yaml
+  role: |
+    Decode + outsidePADE classification for api/http and cache/key_value.
+    Not PADE broker fulfillment evidence.
+
+stopCondition:
+  question: |
+    Are required published artifacts present and checksum-verifiable, and is
+    the Experiment 015 bind path still the correct reuse target without a
+    missing release blocker?
+  result: pass
+  reason: |
+    rc-pade v0.1.0 and PADE v0.4.1 releases include SHA256SUMS; bind
+    --verified-profile is in v0.1.0; rc-demos v0.1.0 tag includes PRs #6/#10
+    handoff path; published common-integrations/env-configuration v1alpha2 and
+    source-control/aws.s3 definition URLs resolve. Case A stock-catalog gap is
+    an open limitation for later checkpoints, not a missing release artifact
+    that blocks documenting the plan.
+
+liveExecution: none
+
+prReviewClarifications:
+  pr: https://github.com/After-Certainty/rc-pade/pull/33
+  commentId: 7465642280
+  appliedInDocsOnly: true
+  changes:
+    - id: published-vocabulary-success-path
+      summary: |
+        Historical Case A / private catalog adaptation must not satisfy 016
+        success. Require at least one PADE-relevant positive case validated
+        against unmodified published definition bytes; adapted catalog may be
+        diagnostic/control only; pin/verify closure digests; no new extension
+        or PADE-core change to force a pass.
+    - id: fail-closed-before-live-broker
+      summary: |
+        New Checkpoint 5 demonstrates fail-closed orchestration (empty bindings
+        before verify; no bind/child on untrusted handoff) before Checkpoint 6
+        live broker. Broader adversarial matrix moved to Checkpoint 7; evidence
+        reconciliation is Checkpoint 8.
+
+checkpoint1Result: |
+  Checkpoint 1 complete as documentation/inspection only. Pins reconciled for
+  rc-pade v0.1.0, PADE v0.4.1, rc-cli v0.6.0 (handoff docs), rc-demos
+  8d1231b73a471e2d2b5fa272719aac235bef95f6, and published extension URLs with
+  retrieved digests. Released vs experimental pieces separated. Case A
+  source_control vs rc.source_control catalog gap remains open and is excluded
+  from the published-toolchain success path. PR review clarifications applied
+  to acceptance gates only. No producer, Coder template, or broker changes.
+  Proceed to Checkpoint 2 only after review.
