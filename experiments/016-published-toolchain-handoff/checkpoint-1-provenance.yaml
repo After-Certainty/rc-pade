@@ -179,10 +179,31 @@ stopCondition:
 
 liveExecution: none
 
+prReviewClarifications:
+  pr: https://github.com/After-Certainty/rc-pade/pull/33
+  commentId: 7465642280
+  appliedInDocsOnly: true
+  changes:
+    - id: published-vocabulary-success-path
+      summary: |
+        Historical Case A / private catalog adaptation must not satisfy 016
+        success. Require at least one PADE-relevant positive case validated
+        against unmodified published definition bytes; adapted catalog may be
+        diagnostic/control only; pin/verify closure digests; no new extension
+        or PADE-core change to force a pass.
+    - id: fail-closed-before-live-broker
+      summary: |
+        New Checkpoint 5 demonstrates fail-closed orchestration (empty bindings
+        before verify; no bind/child on untrusted handoff) before Checkpoint 6
+        live broker. Broader adversarial matrix moved to Checkpoint 7; evidence
+        reconciliation is Checkpoint 8.
+
 checkpoint1Result: |
   Checkpoint 1 complete as documentation/inspection only. Pins reconciled for
   rc-pade v0.1.0, PADE v0.4.1, rc-cli v0.6.0 (handoff docs), rc-demos
   8d1231b73a471e2d2b5fa272719aac235bef95f6, and published extension URLs with
   retrieved digests. Released vs experimental pieces separated. Case A
-  source_control vs rc.source_control catalog gap remains open. No producer,
-  Coder template, or broker changes. Proceed to Checkpoint 2 only after review.
+  source_control vs rc.source_control catalog gap remains open and is excluded
+  from the published-toolchain success path. PR review clarifications applied
+  to acceptance gates only. No producer, Coder template, or broker changes.
+  Proceed to Checkpoint 2 only after review.
