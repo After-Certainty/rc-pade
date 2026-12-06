@@ -7,11 +7,11 @@ rcPade:
   repository: https://github.com/After-Certainty/rc-pade.git
   branch: docs/experiment-016-published-toolchain-handoff
   baseMainCommit: b06d4295b5d7f596eb17d4c092b6546352329e50
-  commitAtCapture: b06d4295b5d7f596eb17d4c092b6546352329e50
+  commitAtCapture: b2ee2d9a75656461ffd899ecb161fb0d3fd855cd
   commitAtCaptureNote: |
-    Initially the origin/main tip when the branch was created (same as
-    baseMainCommit). Updated in a follow-up commit on this branch to the
-    documentation commit SHA that introduced the runbook.
+    Documentation commit on docs/experiment-016-published-toolchain-handoff
+    that introduced this runbook and Checkpoint 1 provenance. baseMainCommit
+    remains the origin/main tip when the branch was created.
   runbook: experiments/016-published-toolchain-handoff/README.md
   release:
     version: v0.1.0
