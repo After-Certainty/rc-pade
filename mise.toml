@@ -33,7 +33,7 @@ COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)}"
 GO="$(command -v go)"
-export VERSION COMMIT COMMIT_FULL BUILD_TIME GO
+export VERSION COMMIT COMMIT_FULL BUILD_TIME GO GOTOOLCHAIN=local
 exec ./scripts/release-build.sh
 """
 
@@ -42,12 +42,12 @@ description = "Build and verify release archives without publishing"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-chmod +x scripts/verify-release-artifacts.sh
+chmod +x scripts/verify-release-artifacts.sh scripts/test-release-scripts.sh scripts/install-release.sh
 VERSION="${VERSION:-v0.0.0}"
 COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)}"
-export VERSION COMMIT COMMIT_FULL BUILD_TIME
+export VERSION COMMIT COMMIT_FULL BUILD_TIME GOTOOLCHAIN=local
 exec ./scripts/verify-release-artifacts.sh
 """
 

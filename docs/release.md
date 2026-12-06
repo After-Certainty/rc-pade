@@ -2,7 +2,9 @@
 
 Pre-1.0 SemVer. Releases are **manual only** — nothing publishes on merge to `main`.
 
-License: [Apache License 2.0](../LICENSE) (same as [PADE](https://github.com/After-Certainty/pade)).
+License: [Apache License 2.0](../LICENSE) (same as [PADE](https://github.com/After-Certainty/pade)). Maintainer-approved for this repository.
+
+Before the first cut, confirm origin has **no** conflicting tag/release for the intended version (`git ls-remote --tags origin`, GitHub Releases). This repository had none when the distribution workflow landed.
 
 ## Supported platforms
 
@@ -22,21 +24,26 @@ rc-pade-vX.Y.Z-darwin-amd64.tar.gz
 rc-pade-vX.Y.Z-darwin-arm64.tar.gz
 ```
 
-Each archive contains the executable `rc-pade` at its root. Releases also include `SHA256SUMS` and `release-manifest.txt` (version, full source commit, UTC build timestamp, Go toolchain, platforms).
+Each archive contains the executable `rc-pade` at its root. Releases also include `SHA256SUMS` and `release-manifest.txt` (version, full source commit, UTC build timestamp, Go toolchain / `GOTOOLCHAIN`, platforms).
+
+Official checksums are produced on **Linux** (`ubuntu-latest`) with GNU tar, `gzip -n`, normalized archive mtime/ownership, `GOTOOLCHAIN=local`, and `go build -trimpath -mod=readonly`. Same-host rebuilds with identical metadata must match; cross-host digests (e.g. macOS BSD tar) are not the consumer contract—use the published GitHub Release `SHA256SUMS`.
 
 ## Cut a release (GitHub Actions)
 
 1. Ensure `main` is green (unit tests + packaging job).
-2. Optionally exercise packaging without publishing: Actions → **Release** → **Run workflow** on **`main`**, enter the version, set **dry_run** to `true`.
-3. To publish: Actions → **Release** → **Run workflow** on **`main`**, enter `v0.1.0` or `0.1.0` (normalized to a `v`-prefixed tag), leave **dry_run** false.
+2. Optionally exercise packaging without publishing: Actions → **Release** → **Run workflow** on **`main`**, enter the version, set **dry_run** to `true` (uploads workflow artifacts only).
+3. To publish: same workflow on **`main`**, version `v0.1.0` or `0.1.0` (normalized; leading zeroes rejected), **dry_run** false.
 4. The workflow will:
-   - reject non-`main` refs and invalid SemVer;
-   - fail if the tag or GitHub Release already exists;
-   - re-run unit and fixture projection checks;
+   - reject non-`main` refs and invalid SemVer (including shell metacharacters and leading zeroes);
+   - serialize all release runs (`concurrency: rc-pade-release`);
+   - fail closed if the tag or release already exists (distinguishing absence from API/network errors);
+   - re-run unit, fixture, and release-script checks;
    - build and verify all four archives from that exact commit;
-   - create a GitHub Release tagged at that commit with archives, checksums, manifest, and generated notes.
+   - create a **draft** release with all required assets, verify asset names, then publish the draft.
 
-Normal PRs and merges to `main` do **not** publish releases.
+Normal PRs and merges to `main` do **not** publish releases. Verification/build jobs use `contents: read`; only the publish job gets `contents: write`.
+
+`0.1.0` and `v0.1.0` normalize to the same tag and cannot publish concurrently because of the repository-wide concurrency group.
 
 ## Local builds and packaging
 
@@ -48,43 +55,56 @@ VERSION=v0.1.0 mise run release-artifacts
 # artifacts under dist/v0.1.0/
 
 VERSION=v0.0.0 mise run verify-release-artifacts
-# builds, checksum-verifies, and exercises the native packaged binary
+# builds, checksum-verifies, install-script checks, native packaged CLI exercises
 ```
 
 Development builds without `VERSION=…` report `dev` plus the current git short commit when linked via `mise run build`.
 
-## Checksum verification
+## Installation and checksum verification
 
-Linux:
-
-```bash
-sha256sum -c SHA256SUMS --ignore-missing
-```
-
-macOS:
+Prefer [`scripts/install-release.sh`](../scripts/install-release.sh):
 
 ```bash
-shasum -a 256 -c SHA256SUMS
+VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh
 ```
 
-Download both the platform archive and `SHA256SUMS` from the same GitHub Release, then verify before extracting.
+Manual single-asset verification (exact basename required):
+
+```bash
+VERSION=v0.1.0
+ARCH=linux-amd64
+ARCHIVE="rc-pade-${VERSION}-${ARCH}.tar.gz"
+BASE="https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}"
+curl --fail --location --retry 3 "${BASE}/${ARCHIVE}" -o "${ARCHIVE}"
+curl --fail --location --retry 3 "${BASE}/SHA256SUMS" -o SHA256SUMS
+# Keep only the matching line, then verify that file:
+grep "  ${ARCHIVE}\$" SHA256SUMS > SHA256SUMS.one
+sha256sum -c SHA256SUMS.one          # Linux
+# shasum -a 256 -c SHA256SUMS.one    # macOS
+# Only after success:
+tar -xzf "${ARCHIVE}"
+mkdir -p ~/.local/bin
+mv -f rc-pade ~/.local/bin/rc-pade   # or write temp + mv for atomic replace
+```
+
+Do **not** use `sha256sum -c SHA256SUMS --ignore-missing` against a renamed archive, and do **not** continue to extract/install after a checksum failure.
 
 ## Pre-release verification
 
-Before the first publish (or any subsequent cut):
-
 1. `mise run test`
 2. `mise run check-demo`
-3. `VERSION=v0.0.0 mise run verify-release-artifacts` (or workflow **dry_run**)
-4. Confirm CI packaging job is green on the commit you intend to release
+3. `./scripts/test-release-scripts.sh`
+4. `VERSION=v0.0.0 mise run verify-release-artifacts` (or workflow **dry_run**)
+5. Confirm CI packaging job is green on the commit you intend to release
 
 ## Partial publication failure recovery
 
 - Do **not** force-move or retarget an existing tag to a different commit.
-- If the workflow fails before the release is created, fix `main` and re-dispatch the same version (still absent on origin).
-- If a release is created incomplete or corrupt: delete that GitHub Release **and** its tag only when maintainers agree the tag never left a trusted consumer pin; otherwise cut the next patch (e.g. `v0.1.1`) from a fixed commit.
+- Publication creates a **draft** first, verifies required asset names, then undrafts. If asset verification fails, the draft is left unpublished—inspect and delete the draft release (and tag if present) only when maintainers agree it never left a trusted consumer pin, then re-run.
+- If the workflow fails before the draft exists, fix `main` and re-dispatch the same version (still absent on origin).
+- If a published release is corrupt: prefer the next patch (e.g. `v0.1.1`) from a fixed commit rather than rewriting history.
 - Prefer a **dry_run** after fixes before publishing again.
-- Concurrent publishes of the same version are serialized (`cancel-in-progress: false`).
+- Repository-wide concurrency prevents overlapping publish attempts (`cancel-in-progress: false`).
 
 ## Compatibility boundaries
 
@@ -96,6 +116,10 @@ Before the first publish (or any subsequent cut):
 - Generated Intent and bindings do not grant authority.
 - Policy API `rc-pade.local/v1alpha1` is provisional (pre-1.0).
 
+### Runtime Conditions CLI (`rc-cli`) interoperability
+
+`rc-pade` does **not** depend on `rc-cli` (or any Runtime Conditions implementation) at build or runtime. Interoperability is wire-format only: an external RC validation/trust gate supplies **exact verified Profile bytes** to `rc-pade bind --verified-profile`. Operators may use `rc-cli` or another validator outside this repository; that tool is not packaged, imported, or invoked by `rc-pade`.
+
 Credential-free PADE CLI wire-format evidence lives in Experiment 012 (`mise run 012:compat`). Live broker/cloud proofs are separate experiments and are not part of the release gate.
 
 ## Consumer contract (pade-coder and similar)
@@ -103,9 +127,9 @@ Credential-free PADE CLI wire-format evidence lives in Experiment 012 (`mise run
 Downstream installers should:
 
 1. Pin an explicit release tag (e.g. `v0.1.0`).
-2. Download `rc-pade-<tag>-<os>-<arch>.tar.gz` and `SHA256SUMS`.
-3. Verify the archive checksum.
-4. Extract `rc-pade` and install atomically (write temp + `mv` / `install`).
+2. Download `rc-pade-<tag>-<os>-<arch>.tar.gz` and `SHA256SUMS` under those exact names.
+3. Verify the single matching archive checksum (fail closed).
+4. Extract `rc-pade` and install atomically (temp file + `mv`).
 5. Run `rc-pade bind …` (or `generate`) without compiling from source.
 
 Do not rely on `latest` floating tags for automated workspace provisioning.

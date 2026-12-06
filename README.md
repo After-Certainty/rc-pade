@@ -74,31 +74,24 @@ Prefer pinned, checksum-verified release binaries for automated consumers
 
 `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`.
 
+Use [`scripts/install-release.sh`](scripts/install-release.sh): it downloads the
+exact asset basename, selects one matching `SHA256SUMS` entry, verifies that
+archive, and only then extracts and atomically installs into `~/.local/bin`.
+
 ```bash
+# From a checkout, or copy scripts/install-release.sh + scripts/lib/version.sh
 VERSION=v0.1.0
 ARCH=linux-amd64   # or linux-arm64 / darwin-amd64 / darwin-arm64
-BASE="https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}"
-TMP="$(mktemp -d)"
-curl --fail --location --retry 3 \
-  "${BASE}/rc-pade-${VERSION}-${ARCH}.tar.gz" \
-  -o "${TMP}/rc-pade.tar.gz"
-curl --fail --location --retry 3 \
-  "${BASE}/SHA256SUMS" -o "${TMP}/SHA256SUMS"
-(
-  cd "$TMP"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum -c SHA256SUMS --ignore-missing
-  else
-    shasum -a 256 -c SHA256SUMS
-  fi
-)
-tar -xzf "${TMP}/rc-pade.tar.gz" -C "$TMP"
-install -m 0755 "${TMP}/rc-pade" "${HOME}/.local/bin/rc-pade"
-"${HOME}/.local/bin/rc-pade" --version
+./scripts/install-release.sh
+# optional: DEST_DIR=/usr/local/bin BASE=https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}
 ```
 
-Asset naming and checksum conventions for downstream tooling (including
-`pade-coder`) are documented in [docs/release.md](docs/release.md).
+Equivalent consumer contract for automation: pin `VERSION`, download
+`rc-pade-${VERSION}-${ARCH}.tar.gz` **and** `SHA256SUMS` under those exact names,
+verify the single matching digest, then extract/install. Do not rename the
+archive before checksum verification, and do not continue on checksum failure.
+
+Asset naming details: [docs/release.md](docs/release.md).
 
 ## Build from source
 

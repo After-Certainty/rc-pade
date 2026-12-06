@@ -5,27 +5,23 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="${VERSION:-v0.0.0}"
+# shellcheck source=lib/version.sh
+source "$ROOT/scripts/lib/version.sh"
+
+VERSION="$(normalize_and_validate_version "${VERSION:-v0.0.0}")"
 COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 GO="$(command -v go)"
 : "${GO:?go not found on PATH}"
 export VERSION COMMIT COMMIT_FULL BUILD_TIME GO
+export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
 
-case "$VERSION" in
-  v[0-9]*.[0-9]*.[0-9]*) ;;
-  *)
-    echo "error: VERSION must look like v0.1.0 (got: $VERSION)" >&2
-    exit 1
-    ;;
-esac
-if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "error: VERSION must be strict SemVer vMAJOR.MINOR.PATCH (got: $VERSION)" >&2
-  exit 1
-fi
+chmod +x scripts/release-build.sh scripts/build.sh scripts/install-release.sh scripts/test-release-scripts.sh
 
-chmod +x scripts/release-build.sh scripts/build.sh
+echo "=== release script unit checks ==="
+./scripts/test-release-scripts.sh
+
 ./scripts/release-build.sh
 
 DIST="$ROOT/dist/${VERSION}"
@@ -64,7 +60,6 @@ for archive in "${archives[@]}"; do
     echo "archive root must contain rc-pade: $archive" >&2
     exit 1
   }
-  # Exactly one member at archive root.
   count="$(tar -tzf "$DIST/$archive" | wc -l | tr -d ' ')"
   if [[ "$count" != "1" ]]; then
     echo "archive must contain exactly one member (rc-pade): $archive has $count" >&2
@@ -80,6 +75,7 @@ grep -qx "version ${VERSION}" "$DIST/release-manifest.txt"
 grep -q '^commit ' "$DIST/release-manifest.txt"
 grep -q '^build_time ' "$DIST/release-manifest.txt"
 grep -q '^go ' "$DIST/release-manifest.txt"
+grep -q '^gototoolchain ' "$DIST/release-manifest.txt"
 grep -q 'platforms linux/amd64 linux/arm64 darwin/amd64 darwin/arm64' "$DIST/release-manifest.txt"
 manifest_commit="$(awk '/^commit /{print $2; exit}' "$DIST/release-manifest.txt")"
 if [[ "$manifest_commit" != "$COMMIT_FULL" && "$COMMIT_FULL" != "unknown" ]]; then
@@ -93,17 +89,32 @@ if VERSION=v0.1.0-beta GO="$GO" COMMIT="$COMMIT" COMMIT_FULL="$COMMIT_FULL" BUIL
   echo "expected invalid VERSION to fail" >&2
   exit 1
 fi
-grep -qi 'SemVer\|VERSION' "$WORK/invalid-version.err"
+grep -Eqi 'SemVer|version' "$WORK/invalid-version.err"
+
+if VERSION=v01.0.0 GO="$GO" COMMIT="$COMMIT" COMMIT_FULL="$COMMIT_FULL" BUILD_TIME="$BUILD_TIME" \
+  ./scripts/release-build.sh >/dev/null 2>"$WORK/leading-zero.err"; then
+  echo "expected leading-zero VERSION to fail" >&2
+  exit 1
+fi
+grep -Eqi 'SemVer|leading|version' "$WORK/leading-zero.err"
+
+if VERSION='v0.1.0;rm -rf /' GO="$GO" COMMIT="$COMMIT" COMMIT_FULL="$COMMIT_FULL" BUILD_TIME="$BUILD_TIME" \
+  ./scripts/release-build.sh >/dev/null 2>"$WORK/meta.err"; then
+  echo "expected shell-metacharacter VERSION to fail" >&2
+  exit 1
+fi
+grep -Eqi 'invalid|SemVer|character|version' "$WORK/meta.err"
 
 # Native packaged binary exercises (host OS/arch only).
 uname_s="$(uname -s)"
 uname_m="$(uname -m)"
 native_archive=""
+ARCH=""
 case "${uname_s}-${uname_m}" in
-  Linux-x86_64) native_archive="rc-pade-${VERSION}-linux-amd64.tar.gz" ;;
-  Linux-aarch64|Linux-arm64) native_archive="rc-pade-${VERSION}-linux-arm64.tar.gz" ;;
-  Darwin-x86_64) native_archive="rc-pade-${VERSION}-darwin-amd64.tar.gz" ;;
-  Darwin-arm64) native_archive="rc-pade-${VERSION}-darwin-arm64.tar.gz" ;;
+  Linux-x86_64) native_archive="rc-pade-${VERSION}-linux-amd64.tar.gz"; ARCH=linux-amd64 ;;
+  Linux-aarch64|Linux-arm64) native_archive="rc-pade-${VERSION}-linux-arm64.tar.gz"; ARCH=linux-arm64 ;;
+  Darwin-x86_64) native_archive="rc-pade-${VERSION}-darwin-amd64.tar.gz"; ARCH=darwin-amd64 ;;
+  Darwin-arm64) native_archive="rc-pade-${VERSION}-darwin-arm64.tar.gz"; ARCH=darwin-arm64 ;;
   *)
     echo "skipping packaged CLI execution on unsupported host: ${uname_s}-${uname_m}"
     echo "ok: verify-release-artifacts (structure/checksums only)"
@@ -150,7 +161,6 @@ OUT_OK="$WORK/bindings-ok.yaml"
   --output "$OUT_OK"
 grep -q 'aws.s3.bucket.write' "$OUT_OK"
 
-# Stale capability replacement: pre-seed output, then successful bind must replace.
 OUT_REPLACE="$WORK/bindings-replace.yaml"
 printf '%s\n' 'version: "0.1"' 'capabilities:' '  stale.capability:' '    provider: broker' >"$OUT_REPLACE"
 "$BIN" bind \
@@ -165,7 +175,6 @@ if grep -q 'stale.capability' "$OUT_REPLACE"; then
   exit 1
 fi
 
-# Unsupported demand (empty rules policy) must fail closed with empty capabilities.
 EMPTY_POLICY="$WORK/empty-policy.yaml"
 printf '%s\n' 'apiVersion: rc-pade.local/v1alpha1' 'kind: ProjectionPolicy' 'rules: []' >"$EMPTY_POLICY"
 OUT_UNSUPPORTED="$WORK/bindings-unsupported.yaml"
@@ -181,7 +190,6 @@ if "$BIN" bind \
 fi
 grep -q 'capabilities: {}' "$OUT_UNSUPPORTED"
 
-# Invalid operator policy (unknown field) must fail closed.
 BAD_POLICY="$WORK/bad-policy.yaml"
 printf '%s\n' 'apiVersion: rc-pade.local/v1alpha1' 'kind: ProjectionPolicy' 'rules:' '  - match: {kind: aws.s3, interfaceType: bucket}' '    covert: [interface.operations]' >"$BAD_POLICY"
 OUT_BAD="$WORK/bindings-bad-policy.yaml"
@@ -196,7 +204,6 @@ if "$BIN" bind \
 fi
 grep -q 'capabilities: {}' "$OUT_BAD"
 
-# Denied capability (allowlist mismatch) must fail closed.
 OUT_DENIED="$WORK/bindings-denied.yaml"
 if "$BIN" bind \
   --verified-profile "$PROFILE" \
@@ -208,5 +215,63 @@ if "$BIN" bind \
   exit 1
 fi
 grep -q 'capabilities: {}' "$OUT_DENIED"
+
+echo "=== install-release success + corrupted checksum failure ==="
+FIXTURE="$WORK/install-fixture"
+mkdir -p "$FIXTURE"
+cp "$DIST/$native_archive" "$DIST/SHA256SUMS" "$FIXTURE/"
+INSTALL_DEST="$WORK/install-bin"
+BASE="file://${FIXTURE}" VERSION="$VERSION" ARCH="$ARCH" DEST_DIR="$INSTALL_DEST" \
+  ./scripts/install-release.sh
+test -x "$INSTALL_DEST/rc-pade"
+"$INSTALL_DEST/rc-pade" --version | grep -q "$VERSION"
+
+# Corrupt the matching digest; install must fail before writing the destination.
+python3 - "$FIXTURE/SHA256SUMS" "$native_archive" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+archive = sys.argv[2]
+out = []
+for line in path.read_text().splitlines():
+    if not line.strip():
+        continue
+    digest, name = line.split("  ", 1)
+    if name == archive:
+        digest = ("0" if digest[0] != "0" else "1") + digest[1:]
+    out.append(f"{digest}  {name}")
+path.write_text("\n".join(out) + "\n")
+PY
+BAD_DEST="$WORK/install-bin-bad"
+mkdir -p "$BAD_DEST"
+if BASE="file://${FIXTURE}" VERSION="$VERSION" ARCH="$ARCH" DEST_DIR="$BAD_DEST" \
+  ./scripts/install-release.sh >"$WORK/install-bad.out" 2>"$WORK/install-bad.err"; then
+  echo "expected corrupted checksum install to fail" >&2
+  exit 1
+fi
+test ! -e "$BAD_DEST/rc-pade"
+
+echo "=== same-host archive reproducibility ==="
+FIRST_DIGEST=""
+SECOND_DIGEST=""
+if command -v sha256sum >/dev/null 2>&1; then
+  FIRST_DIGEST="$(sha256sum "$DIST/$native_archive" | awk '{print $1}')"
+else
+  FIRST_DIGEST="$(shasum -a 256 "$DIST/$native_archive" | awk '{print $1}')"
+fi
+# Rebuild with identical metadata.
+VERSION="$VERSION" COMMIT="$COMMIT" COMMIT_FULL="$COMMIT_FULL" BUILD_TIME="$BUILD_TIME" \
+  GO="$GO" GOTOOLCHAIN=local ./scripts/release-build.sh
+if command -v sha256sum >/dev/null 2>&1; then
+  SECOND_DIGEST="$(sha256sum "$DIST/$native_archive" | awk '{print $1}')"
+else
+  SECOND_DIGEST="$(shasum -a 256 "$DIST/$native_archive" | awk '{print $1}')"
+fi
+if [[ "$FIRST_DIGEST" != "$SECOND_DIGEST" ]]; then
+  echo "error: archive digests differ across identical rebuilds on this host" >&2
+  echo "  first=$FIRST_DIGEST" >&2
+  echo "  second=$SECOND_DIGEST" >&2
+  echo "Official release digests are produced on Linux CI with GNU tar." >&2
+  exit 1
+fi
 
 echo "ok: verify-release-artifacts"

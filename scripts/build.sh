@@ -18,4 +18,6 @@ LDFLAGS="-s -w \
   -X github.com/After-Certainty/rc-pade/internal/version.BuildTime=${BUILD_TIME}"
 
 mkdir -p bin
-CGO_ENABLED=0 "$GO" build -ldflags "$LDFLAGS" -o bin/rc-pade ./cmd/rc-pade
+export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+CGO_ENABLED=0 GOTOOLCHAIN="$GOTOOLCHAIN" \
+  "$GO" build -trimpath -mod=readonly -ldflags "$LDFLAGS" -o bin/rc-pade ./cmd/rc-pade

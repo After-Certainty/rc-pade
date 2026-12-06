@@ -7,26 +7,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="${VERSION:?VERSION is required (e.g. v0.1.0)}"
+# shellcheck source=lib/version.sh
+source "$ROOT/scripts/lib/version.sh"
+
+VERSION="$(normalize_and_validate_version "${VERSION:?VERSION is required (e.g. v0.1.0)}")"
 COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 GO="${GO:-go}"
 DIST="$ROOT/dist/${VERSION}"
 
-case "$VERSION" in
-  v[0-9]*.[0-9]*.[0-9]*) ;;
-  *)
-    echo "error: VERSION must look like v0.1.0 (got: $VERSION)" >&2
-    exit 1
-    ;;
-esac
-
-# Reject non-strict SemVer (e.g. v1.2.3-beta, v01.0.0 extras beyond X.Y.Z).
-if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "error: VERSION must be strict SemVer vMAJOR.MINOR.PATCH (got: $VERSION)" >&2
-  exit 1
-fi
+# Pin toolchain resolution for release packaging.
+export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+export CGO_ENABLED=0
 
 LDFLAGS="-s -w \
   -X github.com/After-Certainty/rc-pade/internal/version.Version=${VERSION} \
@@ -43,15 +36,44 @@ PLATFORMS=(
   "darwin arm64"
 )
 
+# Create a deterministic gzip tarball when the host tar supports GNU options.
+# Official release digests are produced on Linux (ubuntu-latest) CI.
+pack_archive() {
+  local stagedir="$1" archive="$2"
+  local bin="$stagedir/rc-pade"
+  chmod 0755 "$bin"
+
+  # Normalize mtime to BUILD_TIME for archive metadata stability.
+  if date -u -d "$BUILD_TIME" +%Y%m%d%H%M.%S >/dev/null 2>&1; then
+    touch -d "$BUILD_TIME" "$bin"
+  elif date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$BUILD_TIME" +%Y%m%d%H%M.%S >/dev/null 2>&1; then
+    local stamp
+    stamp="$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$BUILD_TIME" +%Y%m%d%H%M.%S)"
+    touch -t "$stamp" "$bin"
+  fi
+
+  (
+    cd "$stagedir"
+    export COPYFILE_DISABLE=1
+    if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+      tar --sort=name --owner=0 --group=0 --numeric-owner \
+        --mtime="$BUILD_TIME" -cf - rc-pade | gzip -n >"$archive"
+    else
+      # BSD tar: mtime normalized above; ownership may still vary by host.
+      tar -cf - rc-pade | gzip -n >"$archive"
+    fi
+  )
+}
+
 build_one() {
   local goos="$1" goarch="$2"
   local out="$DIST/${goos}-${goarch}"
+  local archive="$DIST/rc-pade-${VERSION}-${goos}-${goarch}.tar.gz"
   mkdir -p "$out"
   echo "=== building ${goos}/${goarch} ==="
-  GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
-    "$GO" build -trimpath -ldflags "$LDFLAGS" -o "$out/rc-pade" ./cmd/rc-pade
-  chmod 0755 "$out/rc-pade"
-  tar -C "$out" -czf "$DIST/rc-pade-${VERSION}-${goos}-${goarch}.tar.gz" rc-pade
+  GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 GOTOOLCHAIN="$GOTOOLCHAIN" \
+    "$GO" build -trimpath -mod=readonly -ldflags "$LDFLAGS" -o "$out/rc-pade" ./cmd/rc-pade
+  pack_archive "$out" "$archive"
 }
 
 for platform in "${PLATFORMS[@]}"; do
@@ -62,10 +84,19 @@ done
 write_checksums() {
   (
     cd "$DIST"
+    # Stable checksum file order.
     if command -v sha256sum >/dev/null 2>&1; then
-      sha256sum rc-pade-"${VERSION}"-*.tar.gz > SHA256SUMS
+      sha256sum \
+        "rc-pade-${VERSION}-linux-amd64.tar.gz" \
+        "rc-pade-${VERSION}-linux-arm64.tar.gz" \
+        "rc-pade-${VERSION}-darwin-amd64.tar.gz" \
+        "rc-pade-${VERSION}-darwin-arm64.tar.gz" >SHA256SUMS
     elif command -v shasum >/dev/null 2>&1; then
-      shasum -a 256 rc-pade-"${VERSION}"-*.tar.gz > SHA256SUMS
+      shasum -a 256 \
+        "rc-pade-${VERSION}-linux-amd64.tar.gz" \
+        "rc-pade-${VERSION}-linux-arm64.tar.gz" \
+        "rc-pade-${VERSION}-darwin-amd64.tar.gz" \
+        "rc-pade-${VERSION}-darwin-arm64.tar.gz" >SHA256SUMS
     else
       echo "error: neither sha256sum nor shasum found" >&2
       exit 1
@@ -81,6 +112,7 @@ GO_VERSION="$("$GO" version)"
   echo "commit ${COMMIT_FULL}"
   echo "build_time ${BUILD_TIME}"
   echo "go ${GO_VERSION}"
+  echo "gototoolchain ${GOTOOLCHAIN}"
   echo "platforms linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
 } >"$DIST/release-manifest.txt"
 
