@@ -79,17 +79,22 @@ exact asset basename, selects one matching `SHA256SUMS` entry, verifies that
 archive, and only then extracts and atomically installs into `~/.local/bin`.
 
 ```bash
-# From a checkout, or copy scripts/install-release.sh + scripts/lib/version.sh
-VERSION=v0.1.0
-ARCH=linux-amd64   # or linux-arm64 / darwin-amd64 / darwin-arm64
-./scripts/install-release.sh
-# optional: DEST_DIR=/usr/local/bin BASE=https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}
+# From a checkout (preserves scripts/lib/version.sh next to install-release.sh):
+VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh
+# ARCH: linux-amd64 | linux-arm64 | darwin-amd64 | darwin-arm64
+# optional overrides on the same command line:
+#   DEST_DIR=/usr/local/bin BASE=https://github.com/After-Certainty/rc-pade/releases/download/v0.1.0
 ```
+
+If copying the helper outside a checkout, keep `scripts/install-release.sh` and
+`scripts/lib/version.sh` in that relative layout (the installer sources
+`scripts/lib/version.sh`).
 
 Equivalent consumer contract for automation: pin `VERSION`, download
 `rc-pade-${VERSION}-${ARCH}.tar.gz` **and** `SHA256SUMS` under those exact names,
-verify the single matching digest, then extract/install. Do not rename the
-archive before checksum verification, and do not continue on checksum failure.
+verify the single matching digest, then extract/install. Prefer the tested
+installer above rather than hand-rolled shell. Do not rename the archive before
+checksum verification, and do not continue on checksum failure.
 
 Asset naming details: [docs/release.md](docs/release.md).
 

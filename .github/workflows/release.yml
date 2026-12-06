@@ -223,6 +223,29 @@ jobs:
             exit 1
           fi
 
+      - name: Reserve tag at verified commit (create-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.version }}
+          COMMIT: ${{ needs.verify.outputs.commit_full }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Atomic create-only: GitHub returns an error if refs/tags/<TAG> already exists.
+          set +e
+          create_err="$(gh api -X POST "repos/${REPO}/git/refs" \
+            -f ref="refs/tags/${TAG}" \
+            -f sha="${COMMIT}" 2>&1)"
+          create_status=$?
+          set -e
+          if [ "$create_status" -ne 0 ]; then
+            echo "error: failed to reserve tag ${TAG} at ${COMMIT}" >&2
+            printf '%s\n' "$create_err" >&2
+            echo "recovery: do not force-move the tag; inspect the existing ref, then abort or cut a new patch version" >&2
+            exit 1
+          fi
+          echo "reserved refs/tags/${TAG} -> ${COMMIT}"
+
       - name: Create draft release with assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -232,26 +255,48 @@ jobs:
           DIST: dist/${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" \
+          set +e
+          create_err="$(gh release create "$TAG" \
             --repo "$REPO" \
             --draft \
+            --verify-tag \
             --title "$TAG" \
-            --target "$COMMIT" \
             --generate-notes \
             "$DIST/rc-pade-${TAG}-linux-amd64.tar.gz" \
             "$DIST/rc-pade-${TAG}-linux-arm64.tar.gz" \
             "$DIST/rc-pade-${TAG}-darwin-amd64.tar.gz" \
             "$DIST/rc-pade-${TAG}-darwin-arm64.tar.gz" \
             "$DIST/SHA256SUMS" \
-            "$DIST/release-manifest.txt"
+            "$DIST/release-manifest.txt" 2>&1)"
+          create_status=$?
+          set -e
+          if [ "$create_status" -ne 0 ]; then
+            echo "error: draft release creation failed after tag reservation" >&2
+            printf '%s\n' "$create_err" >&2
+            echo "recovery: tag ${TAG} is reserved at ${COMMIT} with no release; delete that unused tag only if it never left a trusted pin, then re-dispatch, or cut the next patch" >&2
+            exit 1
+          fi
 
-      - name: Verify draft assets then publish
+      - name: Verify tag provenance, draft assets, then publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.verify.outputs.version }}
+          COMMIT: ${{ needs.verify.outputs.commit_full }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # Peel tag object to commit SHA (lightweight or annotated).
+          obj_type="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq .object.type)"
+          obj_sha="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq .object.sha)"
+          if [ "$obj_type" = "tag" ]; then
+            obj_sha="$(gh api "repos/${REPO}/git/tags/${obj_sha}" --jq .object.sha)"
+          fi
+          if [ "$obj_sha" != "$COMMIT" ]; then
+            echo "error: tag ${TAG} resolves to ${obj_sha}, expected ${COMMIT}; leaving draft unpublished" >&2
+            echo "recovery: do not undraft; inspect draft/tag, delete only if unused, then re-run or cut a patch" >&2
+            exit 1
+          fi
+
           required=(
             "rc-pade-${TAG}-linux-amd64.tar.gz"
             "rc-pade-${TAG}-linux-arm64.tar.gz"
@@ -264,9 +309,9 @@ jobs:
           for name in "${required[@]}"; do
             if ! printf '%s\n' "$assets" | grep -Fx "$name" >/dev/null; then
               echo "error: draft release missing asset ${name}; leaving draft unpublished" >&2
-              echo "recovery: delete the draft release ${TAG} (and tag if created) after inspection, then re-run" >&2
+              echo "recovery: delete the draft release ${TAG} (and reserved tag only if unused/unpinned) after inspection, then re-run" >&2
               exit 1
             fi
           done
           gh release edit "$TAG" --repo "$REPO" --draft=false
-          echo "published ${TAG}"
+          echo "published ${TAG} at ${COMMIT}"

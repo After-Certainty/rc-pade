@@ -39,7 +39,8 @@ Official checksums are produced on **Linux** (`ubuntu-latest`) with GNU tar, `gz
    - fail closed if the tag or release already exists (distinguishing absence from API/network errors);
    - re-run unit, fixture, and release-script checks;
    - build and verify all four archives from that exact commit;
-   - create a **draft** release with all required assets, verify asset names, then publish the draft.
+   - atomically reserve `refs/tags/<version>` at that commit (create-only);
+   - create a **draft** release with `--verify-tag` and all required assets, confirm tag provenance + asset names, then publish the draft.
 
 Normal PRs and merges to `main` do **not** publish releases. Verification/build jobs use `contents: read`; only the publish job gets `contents: write`.
 
@@ -62,32 +63,17 @@ Development builds without `VERSION=…` report `dev` plus the current git short
 
 ## Installation and checksum verification
 
-Prefer [`scripts/install-release.sh`](../scripts/install-release.sh):
+Use the tested installer ([`scripts/install-release.sh`](../scripts/install-release.sh)).
+It downloads exact asset basenames, requires exactly one matching `SHA256SUMS`
+entry, verifies that digest, and only then extracts and atomically installs:
 
 ```bash
 VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh
 ```
 
-Manual single-asset verification (exact basename required):
-
-```bash
-VERSION=v0.1.0
-ARCH=linux-amd64
-ARCHIVE="rc-pade-${VERSION}-${ARCH}.tar.gz"
-BASE="https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}"
-curl --fail --location --retry 3 "${BASE}/${ARCHIVE}" -o "${ARCHIVE}"
-curl --fail --location --retry 3 "${BASE}/SHA256SUMS" -o SHA256SUMS
-# Keep only the matching line, then verify that file:
-grep "  ${ARCHIVE}\$" SHA256SUMS > SHA256SUMS.one
-sha256sum -c SHA256SUMS.one          # Linux
-# shasum -a 256 -c SHA256SUMS.one    # macOS
-# Only after success:
-tar -xzf "${ARCHIVE}"
-mkdir -p ~/.local/bin
-mv -f rc-pade ~/.local/bin/rc-pade   # or write temp + mv for atomic replace
-```
-
-Do **not** use `sha256sum -c SHA256SUMS --ignore-missing` against a renamed archive, and do **not** continue to extract/install after a checksum failure.
+Do **not** paste ad-hoc download/`tar`/`mv` sequences into interactive shells:
+comments like “only after success” are not fail-closed. Do **not** use
+`sha256sum -c SHA256SUMS --ignore-missing` against a renamed archive.
 
 ## Pre-release verification
 
@@ -100,11 +86,13 @@ Do **not** use `sha256sum -c SHA256SUMS --ignore-missing` against a renamed arch
 ## Partial publication failure recovery
 
 - Do **not** force-move or retarget an existing tag to a different commit.
-- Publication creates a **draft** first, verifies required asset names, then undrafts. If asset verification fails, the draft is left unpublished—inspect and delete the draft release (and tag if present) only when maintainers agree it never left a trusted consumer pin, then re-run.
-- If the workflow fails before the draft exists, fix `main` and re-dispatch the same version (still absent on origin).
+- Publish flow: **atomically reserve** `refs/tags/<version>` at the verified commit (create-only), create a **draft** release with `--verify-tag`, confirm the tag still peels to that commit and all assets are present, then undraft.
+- If tag reservation succeeds but draft creation fails: the lightweight tag now exists at the intended commit with no release. Either (a) re-run publish after fixing the failure (absence checks must be adjusted/skippable only for that reserved tag at the same commit—prefer deleting the unused tag when it never left a trusted pin, then re-dispatch), or (b) cut the next patch version. Do not move the tag.
+- If draft exists but asset verification fails: leave it unpublished; delete the draft (and the reserved tag only if unused/unpinned) after inspection, then re-run.
+- If the workflow fails before tag reservation, fix `main` and re-dispatch the same version (still absent on origin).
 - If a published release is corrupt: prefer the next patch (e.g. `v0.1.1`) from a fixed commit rather than rewriting history.
 - Prefer a **dry_run** after fixes before publishing again.
-- Repository-wide concurrency prevents overlapping publish attempts (`cancel-in-progress: false`).
+- Repository-wide concurrency prevents overlapping Actions publish attempts (`cancel-in-progress: false`); create-only tag reservation additionally guards against external tag writers racing the release job.
 
 ## Compatibility boundaries
 
