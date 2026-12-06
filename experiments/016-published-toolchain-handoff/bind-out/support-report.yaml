@@ -1,0 +1,14 @@
+apiVersion: rc-pade.local/v1alpha1
+kind: PlatformSupportReport
+profile: exp016-published-source-control
+complete: true
+conditions:
+    - index: 0
+      label: condition[0]
+      kind: rc.source_control
+      interfaceType: git
+      optional: false
+      outcome: supported_projected
+      capabilities:
+        - github.repo.read
+        - github.repo.write

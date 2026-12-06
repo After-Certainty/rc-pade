@@ -21,7 +21,7 @@ Sequential interoperability proofs for Runtime Conditions ↔ PADE via `rc-pade`
 | 013 | [`013-coder-durable-rc-inputs`](013-coder-durable-rc-inputs/) | Fresh Coder workspace obtains trusted RC/operator inputs from durable template source and regenerates module-managed PADE bindings without manual staging; live read authorize / write deny preserved |
 | 014 | [`014-signed-validation-handoff`](014-signed-validation-handoff/) | Fresh Coder verifies signed upstream RC validation handoff before unchanged rc-pade → 011 bind; live read authorize / write deny preserved |
 | 015 | [`015-pade-coder-rc-pade-bind-dogfood`](015-pade-coder-rc-pade-bind-dogfood/) | Fresh Coder dogfoods signed handoff → verified Profile → `pade-coder/modules/rc-pade-bindings` → `rc-pade bind`; active 011/report seam closed; live read authorize / write deny preserved |
-| 016 | [`016-published-toolchain-handoff`](016-published-toolchain-handoff/) | Checkpoint 1: reconcile published RC / rc-pade v0.1.0 / PADE v0.4.1 pins and document end-to-end published-toolchain hypothesis (live acceptance not yet demonstrated) |
+| 016 | [`016-published-toolchain-handoff`](016-published-toolchain-handoff/) | Published RC generation (`rc profile generate`) + released rc-pade v0.1.0 / PADE v0.4.1 compose end to end; fail-closed orchestration; live `github.repo.read` authorize / `github.repo.write` deny on published `rc.source_control` path |
 
 ```text
 001  Minimal RC profile → DevelopmentSession
@@ -41,7 +41,7 @@ Sequential interoperability proofs for Runtime Conditions ↔ PADE via `rc-pade`
 013  Durable trusted RC/operator inputs → fresh Coder → automatic 011 handoff (no manual staging)
 014  Signed upstream validation evidence → verified Coder handoff → unchanged rc-pade/PADE
 015  Verified Profile → pade-coder optional module → rc-pade bind → live PADE broker (011/report seam closed)
-016  Published RC tooling + released rc-pade/PADE composition (Checkpoint 1 docs; live proof deferred)
+016  Published RC tooling + released rc-pade/PADE composition (live authorize/deny on published vocabulary)
 ```
 
 **005C** closes the identity/fulfillment substrate for the GCE-backed Coder workspace.
@@ -66,4 +66,4 @@ Sequential interoperability proofs for Runtime Conditions ↔ PADE via `rc-pade`
 
 **015** dogfoods that cleanup live. It reuses the Experiment 014 signed handoff trust boundary, then replaces the historical Experiment 011 adapter and validator-specific `validation-report.yaml` in the active Coder path with `pade-coder/modules/rc-pade-bindings` and `rc-pade bind --verified-profile`. Restart and fresh-home regeneration, fail-closed untrusted-handoff startup, and live `github.repo.read` authorize / `github.repo.write` deny all hold. This repository is the canonical provenance trail; `pade-coder` Experiment 002 is the consumer-side mirror of the same live run.
 
-**016** asks whether that same architecture can be composed from published tooling and release binaries — published RC profiling/catalog resolution, independent signed validation handoff, released `rc-pade` v0.1.0 `bind`, released PADE v0.4.1, and the existing deployed broker — without rebuilding released components from source. Checkpoint 1 reconciles pins and records the Case A stock-catalog gap; live acceptance remains later checkpoints.
+**016** proves that architecture can be composed from published tooling and release binaries — published RC profiling/catalog resolution, independent signed validation handoff, released `rc-pade` v0.1.0 `bind`, released PADE v0.4.1, and the existing deployed broker — without rebuilding released components from source. A new PADE-relevant Profile using published `rc.source_control` validates against unmodified HTTPS definition bytes; fail-closed orchestration is proven before live broker exercise; live `github.repo.read` authorize / `github.repo.write` deny hold. Historical Experiment 014 Case A remains excluded from the published-toolchain success path. Subsequent `pade-coder` Experiment 003 should reuse this provenance.

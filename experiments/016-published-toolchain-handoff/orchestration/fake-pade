@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Fake PADE child for Checkpoint 5/7 orchestration evidence only.
+# Accepts the released v0.4.1 CLI shape so the harness cannot paper over a
+# wrong argv contract, but never contacts a broker.
+set -euo pipefail
+LOG="${PADE_INVOCATION_LOG:?PADE_INVOCATION_LOG required}"
+printf 'pade_invoked args=%s\n' "$*" >>"$LOG"
+
+cmd="${1:-}"
+case "$cmd" in
+  version|--version)
+    echo "pade version fake-orchestration-stub"
+    exit 0
+    ;;
+  exec|resolve)
+    # Require the real Consumer flag surface used by live Checkpoint 6.
+    # Accept either short -f or long --file for the session manifest.
+    has_file=0
+    has_bindings=0
+    has_capability=0
+    args=("$@")
+    i=1
+    while [[ $i -lt ${#args[@]} ]]; do
+      a="${args[$i]}"
+      case "$a" in
+        -f|--file)
+          has_file=1
+          i=$((i + 2))
+          continue
+          ;;
+        --bindings)
+          has_bindings=1
+          i=$((i + 2))
+          continue
+          ;;
+        -c|--capability)
+          has_capability=1
+          i=$((i + 2))
+          continue
+          ;;
+        --)
+          break
+          ;;
+      esac
+      i=$((i + 1))
+    done
+    if [[ "$has_file" -ne 1 || "$has_bindings" -ne 1 || "$has_capability" -ne 1 ]]; then
+      echo "fake-pade: refusing incomplete exec argv (need -f/--file, --bindings, --capability)" >&2
+      exit 2
+    fi
+    echo "fake-pade: refusing to imply live broker success; invocation recorded only" >&2
+    exit 97
+    ;;
+  *)
+    echo "fake-pade: unhandled $*" >&2
+    exit 2
+    ;;
+esac

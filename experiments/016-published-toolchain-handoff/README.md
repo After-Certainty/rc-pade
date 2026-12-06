@@ -1,10 +1,11 @@
 # Experiment 016 — published toolchain handoff
 
-**Status:** Checkpoint 1 recorded (documentation / inspection only). PR review
-clarifications applied to acceptance gates (published-vocabulary success path;
-fail-closed orchestration before live broker). Live producer, consumer, bind,
-and broker acceptance criteria are **not** yet demonstrated. Do not treat
-Experiment 016 as complete.
+**Status:** Checkpoints 1–8 recorded. Core success met: published-vocabulary
+`rc.source_control` handoff → released `rc-pade` v0.1.0 bind → released PADE
+v0.4.1 → live `github.repo.read` authorize / `github.repo.write` deny, with
+fail-closed orchestration proven before live broker. Canonical provenance:
+[`checkpoint-1-provenance.yaml`](checkpoint-1-provenance.yaml) through
+[`checkpoint-8-provenance.yaml`](checkpoint-8-provenance.yaml).
 
 ## Question
 
@@ -261,7 +262,9 @@ in a later checkpoint.
 
 ## Acceptance criteria
 
-All items below are **targets**. None are claimed demonstrated by Checkpoint 1.
+All items below were **targets** at Checkpoint 1. Checkpoint 8 reconciles each
+as **met** against recorded evidence (see
+[`checkpoint-8-provenance.yaml`](checkpoint-8-provenance.yaml)).
 
 - Profile generation using published RC tooling and **unmodified published**
   vocabulary/definitions for the success-path PADE-relevant case.
@@ -327,6 +330,14 @@ PADE-relevant positive case, record a blocker and stop.
 checkpoint-2-provenance.yaml
 ```
 
+**Checkpoint 2 recorded:** [`checkpoint-2-provenance.yaml`](checkpoint-2-provenance.yaml),
+[`workload/`](workload/), [`producer-bundle/`](producer-bundle/). Ordinary
+workload → checksum-verified `rc profile generate` (rc-cli v0.6.3) → Profile
+`d7500e07…` validated/signed unchanged against published HTTPS
+`source-control/0.2.0` (`4171f812…`); producer RC-invalid `access=admin`
+rejected with no signed artifacts; `handoff.Verify` → `VERIFY_OK`. Historical
+Case A left unchanged.
+
 ## Checkpoint 3 — independent handoff verification
 
 Verify signature and digests independently of rc-pade. Prove rejection of
@@ -339,6 +350,11 @@ match the published closure pins from Checkpoint 2.
 ```text
 checkpoint-3-provenance.yaml
 ```
+
+**Checkpoint 3 recorded:** [`checkpoint-3-provenance.yaml`](checkpoint-3-provenance.yaml),
+[`verified-profile.yaml`](verified-profile.yaml). `handoff.Verify` → `VERIFY_OK`
+(`d7500e07…`); negatives `profile_digest_mismatch`, `extension_mismatch`,
+`evidence_untrusted`. No rc-pade/Coder/broker yet.
 
 ## Checkpoint 4 — released rc-pade bind
 
@@ -353,6 +369,11 @@ optional/unsupported Condition handling where in scope.
 ```text
 checkpoint-4-provenance.yaml
 ```
+
+**Checkpoint 4 recorded:** [`checkpoint-4-provenance.yaml`](checkpoint-4-provenance.yaml),
+[`operator-inputs/`](operator-inputs/), [`bind-out/`](bind-out/). Released
+`rc-pade` v0.1.0 success bindings digest `4ce490e5…` (matches 014/015); empty
+on failure `4d85599c…`. No Coder lifecycle or live broker yet.
 
 ## Checkpoint 5 — fail-closed orchestration before live broker
 
@@ -375,6 +396,12 @@ this; do not add RC validation to `rc-pade`.
 checkpoint-5-provenance.yaml
 ```
 
+**Checkpoint 5 recorded:** [`checkpoint-5-provenance.yaml`](checkpoint-5-provenance.yaml),
+[`orchestration/`](orchestration/). Clear-before-trust; untrusted handoff and
+sentinel `signer.key` paths → no bind/child; empty bindings `4d85599c…`;
+real CLI argv + unexpected child-exit propagation. Live broker authorize/deny
+not yet run.
+
 ## Checkpoint 6 — released PADE Consumer + live broker
 
 Only after Checkpoint 5 passes. Use released **PADE v0.4.1** with bindings from
@@ -388,6 +415,15 @@ policy. Distinguish simulated checks from live execution.
 checkpoint-6-provenance.yaml
 ```
 
+**Checkpoint 6 recorded:** [`checkpoint-6-provenance.yaml`](checkpoint-6-provenance.yaml),
+[`orchestration/run-live-consumer.sh`](orchestration/run-live-consumer.sh).
+Checksum-verified PADE v0.4.1 with experiment-owned session `2e4d0b11…` +
+bindings `4ce490e5…` (`exec -f/--bindings/--capability`). Live
+`github.repo.read` → `repo_full_name=After-Certainty/after-certainty` via
+injected-token curl probe (no ambient `gh`); `github.repo.write` → broker
+resolve denied (http 403), `write_child_marker=absent`. validate/plan kept
+distinct from live execution.
+
 ## Checkpoint 7 — broader adversarial matrix
 
 Optional remaining negative cases beyond the Checkpoint 5 prerequisite (extra
@@ -399,6 +435,11 @@ approval.
 ```text
 checkpoint-7-provenance.yaml
 ```
+
+**Checkpoint 7 recorded:** [`checkpoint-7-provenance.yaml`](checkpoint-7-provenance.yaml).
+Cases 1–8 distinct: valid; profile/extension/sig/key/evidence-json untrusted;
+trusted+unsupported; allowlist reject; live broker deny; restart recovery.
+Live workspace bindings unchanged.
 
 ## Checkpoint 8 — evidence and index reconciliation
 
@@ -414,11 +455,17 @@ fail-closed prerequisite.
 checkpoint-8-provenance.yaml
 ```
 
+**Checkpoint 8 recorded:** [`checkpoint-8-provenance.yaml`](checkpoint-8-provenance.yaml).
+Acceptance criteria reconciled as met; experiment index and status lines
+updated. Subsequent `pade-coder` Experiment 003 should consume this provenance
+trail when that work starts.
+
 ## Subsequent integration context (out of scope for 016)
 
 Keep these outside Experiment 016 execution:
 
-- `pade-coder` Experiment 003 using released components;
+- `pade-coder` Experiment 003 using released components (point at this
+  `experiments/016-published-toolchain-handoff/` provenance when starting);
 - fresh-workspace provisioning/lifecycle verification beyond what 016 needs;
 - consumption of `registry.coder.com/after-certainty/pade/coder`;
 - further Coder Registry contributions;

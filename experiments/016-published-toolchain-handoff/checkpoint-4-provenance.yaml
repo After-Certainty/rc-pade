@@ -1,0 +1,129 @@
+# Experiment 016 — Checkpoint 4: released rc-pade bind.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Local bind only — no Coder orchestration lifecycle or live broker authorize/deny.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
+
+recordedUtc: 2026-12-06T22:39:25Z
+
+scope:
+  mode: released-rc-pade-bind
+  liveCoder: false
+  brokerAuthorizeDeny: false
+  note: |
+    Broker endpoint/audience in broker_binding.json are non-secret configuration
+    reused from Experiments 012–015. Checkpoint 4 does not exercise pade exec or
+    broker authorization.
+
+releasedBinary:
+  version: v0.1.0
+  commit: b06d4295b5d7f596eb17d4c092b6546352329e50
+  buildTimeUtc: 2026-12-06T20:44:19Z
+  install: "VERSION=v0.1.0 ARCH=linux-amd64 ./scripts/install-release.sh"
+  installResult: "rc-pade-v0.1.0-linux-amd64.tar.gz: OK"
+  versionOutput: "v0.1.0 (b06d429, built 2026-12-06T20:44:19Z)"
+  archiveSHA256LinuxAmd64: ffe7d8ab8a7725855b13be656def5f013ff6c8ed93cc739ece98cfde9185598b
+  installedBinarySHA256: eb8694078457f15999fab511d2f0b0d3401fc91e917b8256b1a364687e50e8b7
+  sourceBuilt: false
+
+inputs:
+  verifiedProfile:
+    path: experiments/016-published-toolchain-handoff/verified-profile.yaml
+    sha256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+    bytes: 518
+    fromCheckpoint: 3
+    generatedThenUnchangedThroughValidateSignVerify: true
+  operatorInputs:
+    path: experiments/016-published-toolchain-handoff/operator-inputs/
+    policy:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/policy.yaml
+      sha256: f726373b243074d45928a1f009ff3a37127d4a3f6ea4d5a3011c7c218cf622dc
+      matchKind: rc.source_control
+      matchInterfaceType: git
+      note: exact kind string differs from historical Experiments 014/015 source_control policies
+    allowCapabilities:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/allow-capabilities.txt
+      sha256: 152d75d84cfffb6aa04e21658ae207a7dd4c092a0f2e4d2a762e784ba71b009c
+      values: [github.repo.read, github.repo.write]
+      matchesExperiment015AllowlistDigest: true
+    brokerBinding:
+      path: experiments/016-published-toolchain-handoff/operator-inputs/broker_binding.json
+      sha256: d2aeb7ea2e857de1c7e0a253456419df7bc45292c33ce3d420488bc5f9f8b899
+      provider: broker
+      endpoint: https://pade-broker-754719312452.us-central1.run.app
+      audience: https://pade-broker-754719312452.us-central1.run.app
+      identity: gce
+      containsSecrets: false
+
+successPath:
+  command: |
+    rc-pade bind
+      --verified-profile verified-profile.yaml
+      --policy operator-inputs/policy.yaml
+      --broker-binding operator-inputs/broker_binding.json
+      --allow-capabilities github.repo.read,github.repo.write
+      --output .../bindings.yaml
+      --session-out .../development-session.yaml
+      --support-report .../support-report.yaml
+  exitCode: 0
+  stdout: "rc-pade: wrote 2 broker-only capability bindings"
+  bindings:
+    path: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+    sha256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    mode: "0600"
+    capabilityNames: [github.repo.read, github.repo.write]
+    allBrokerBound: true
+    noCredentialMaterial: true
+    matchesExperiment014And015BindingsDigest: true
+  developmentSession:
+    path: experiments/016-published-toolchain-handoff/bind-out/development-session.yaml
+    sha256: 2e4d0b1153f8075cf1f993d35de4dfcbe6acea9d69bf0004f4c56fc0bc0ab9df
+    mode: "0600"
+    intentOnly: true
+    sourceWorkloadURI: github.com/After-Certainty/rc-pade/experiments/016-published-toolchain-handoff/workload
+  supportReport:
+    path: experiments/016-published-toolchain-handoff/bind-out/support-report.yaml
+    sha256: edaa0cd5ef0e27f66fbcce7eee6ee64d097f5980f0444b0c9d68080493a9dffb
+    complete: true
+    outcome: supported_projected
+    kindObserved: rc.source_control
+  result: pass
+
+emptyBindingsOnFailure:
+  exactBytes: |
+    version: "0.1"
+    capabilities: {}
+  sha256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  malformedVerifiedProfile:
+    how: bind against non-profile YAML
+    exitCode: 1
+    bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    result: pass
+
+stopCondition:
+  question: |
+    Does released rc-pade v0.1.0 consume the unchanged verified generated Profile
+    and write broker-only bindings/session without credentials?
+  result: pass
+  reason: |
+    Checksum-verified v0.1.0 bind wrote bindings 4ce490e5… (matches 014/015) and
+    session 2e4d0b11… from verified Profile d7500e07…. Malformed input left empty
+    bindings. No live broker exercise.
+
+result: checkpoint-4-pass
+
+checkpoint4Result: |
+  Checkpoint 4 complete. Released rc-pade v0.1.0 bound the generated
+  rc.source_control verified Profile to the same broker-only bindings digest as
+  Experiments 014/015. Session annotations reflect the workload URI used for
+  published generation. Fail-closed empty bindings on malformed input retained.
+  Proceed to Checkpoint 5 only after review.

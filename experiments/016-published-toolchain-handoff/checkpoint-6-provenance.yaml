@@ -1,0 +1,221 @@
+# Experiment 016 — Checkpoint 6: released PADE Consumer + live broker.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Live execution against the existing deployed broker. Broker policy unchanged.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-4-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-5-provenance.yaml
+
+recordedUtc: 2026-12-06T22:39:25Z
+
+scope:
+  mode: live-broker-authorize-deny
+  brokerPolicyChanged: false
+  publishedVocabularySuccessPath: true
+  note: |
+    Bindings produced in Checkpoint 4 from Checkpoint 3 verified Profile
+    (kind rc.source_control, generated then unchanged) via released rc-pade
+    v0.1.0. Live fulfillment uses checksum-verified released PADE v0.4.1 against
+    the deployed broker already proven in Experiments 012–015, through the
+    experiment-owned session + bindings selected by run-live-consumer.sh.
+
+coder:
+  workspaceName: gcp-dev
+  hostname: coder-ksteffe-gcp-dev-root
+  identityPath: gce
+
+pade:
+  tag: v0.4.1
+  commit: 05fb036
+  releaseUrl: https://github.com/After-Certainty/pade/releases/tag/v0.4.1
+  archive: pade-v0.4.1-linux-amd64.tar.gz
+  archiveSHA256: 1a1832ba627657a00f655312d5fb71894a2c4527edeb43e89b3ded49335fe09b
+  sha256sumsVerified: true
+  binary: /home/ksteffe/.local/bin/pade
+  verifiedExtractedBinaryUsedForLiveRun: true
+  versionOutput: "pade version v0.4.1 (05fb036, built 2026-10-27T16:26:17Z)"
+  binarySHA256: f960542d3f2d61e7e26b9c5c22dfb57fd5abdc157d83f6b0fd52d1ad2afd2564
+  selectedOverV042: true
+  sourceBuilt: false
+  releaseVerificationCommands: |
+    curl -fsSL -o SHA256SUMS https://github.com/After-Certainty/pade/releases/download/v0.4.1/SHA256SUMS
+    curl -fsSL -o pade-v0.4.1-linux-amd64.tar.gz \
+      https://github.com/After-Certainty/pade/releases/download/v0.4.1/pade-v0.4.1-linux-amd64.tar.gz
+    sha256sum -c SHA256SUMS --ignore-missing
+
+broker:
+  endpoint: https://pade-broker-754719312452.us-central1.run.app
+  audience: https://pade-broker-754719312452.us-central1.run.app
+  identity: gce
+
+pathProvenance:
+  trustRoot: signed published-vocabulary handoff (Checkpoints 2–3)
+  bindingPath:
+    - workload/ → rc profile generate → Profile d7500e07…
+    - validate/sign unchanged → producer-bundle
+    - verified-profile.yaml (d7500e07…)
+    - operator policy match.kind rc.source_control
+    - released rc-pade v0.1.0 bind --verified-profile
+    - bind-out/bindings.yaml + bind-out/development-session.yaml
+  profileSHA256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+  sessionManifest: experiments/016-published-toolchain-handoff/bind-out/development-session.yaml
+  sessionSHA256: 2e4d0b1153f8075cf1f993d35de4dfcbe6acea9d69bf0004f4c56fc0bc0ab9df
+  bindings:
+    path: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+    mode: "0600"
+    sha256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    capabilityNames: [github.repo.read, github.repo.write]
+    matchesExperiment014And015BindingsDigest: true
+    noCredentialMaterial: true
+  linkageNote: |
+    Bindings digest matches 014/015 by design (same projected broker-only
+    capabilities). Path identity is established by explicitly passing the
+    Checkpoint 4 experiment-owned session (2e4d0b11…) and bindings file into
+    released pade exec -f/--bindings/--capability, not by digest alone.
+
+reproducibleRunner:
+  path: experiments/016-published-toolchain-handoff/orchestration/run-live-consumer.sh
+  modes: [validate, plan, capabilities, read, write]
+  exactLiveCommands: |
+    pade exec \
+      -f experiments/016-published-toolchain-handoff/bind-out/development-session.yaml \
+      --bindings experiments/016-published-toolchain-handoff/bind-out/bindings.yaml \
+      --capability github.repo.read \
+      -- experiments/016-published-toolchain-handoff/orchestration/probe-repo-read.sh
+
+    pade exec \
+      -f experiments/016-published-toolchain-handoff/bind-out/development-session.yaml \
+      --bindings experiments/016-published-toolchain-handoff/bind-out/bindings.yaml \
+      --capability github.repo.write \
+      -- experiments/016-published-toolchain-handoff/orchestration/probe-repo-write.sh
+
+simulatedLocalChecks:
+  note: |
+    validate / plan / capabilities are side-effect free and do not probe the
+    broker or resolve credentials. They are not live authorization evidence.
+  validate:
+    exitCode: 0
+    result: "DevelopmentSession/exp016-published-source-control is valid"
+  plan:
+    exitCode: 0
+    bothCapabilitiesBound: true
+    status: configured
+    messageContains: "availability unknown until runtime"
+    bindingsPathObserved: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+  capabilities:
+    exitCode: 0
+    bothBound: true
+    bindingsPathObserved: experiments/016-published-toolchain-handoff/bind-out/bindings.yaml
+
+ambientCredentialsBeforeExec:
+  GITHUB_TOKEN: unset
+  GH_TOKEN: unset
+  AWS_ACCESS_KEY_ID: unset
+  AWS_SECRET_ACCESS_KEY: unset
+  AWS_SESSION_TOKEN: unset
+  gh_hosts_yml: present
+  aws_credentials_file: absent
+  note: |
+    gh hosts.yml exists in this workspace but ambient GITHUB_TOKEN/GH_TOKEN
+    were unset. Live Material came from pade exec broker injection into the
+    child only. The read probe uses curl + injected GITHUB_TOKEN exclusively
+    and never calls `gh`.
+
+liveExecution:
+  github.repo.read:
+    result: authorized
+    simulated: false
+    probe: After-Certainty/after-certainty
+    childTool: experiments/016-published-toolchain-handoff/orchestration/probe-repo-read.sh
+    childObservation: "repo_full_name=After-Certainty/after-certainty"
+    authObservation: "auth=github_token_from_pade_exec"
+    ambientGhUnused: true
+    apiOrigin: https://api.github.com
+    curlAmbientConfigDisabled: true
+    tokenInCurlArgv: false
+    redirectsDisabled: true
+    stderrNotice: "Injecting capabilities: github.repo.read (broker)"
+    tokenPresentInChildOnly: true
+    tokenValueRecorded: false
+    padeExecExit: 0
+  probeOriginAllowlistRegression:
+    helper: experiments/016-published-toolchain-handoff/orchestration/probe-origin-regression.sh
+    material: dummy-material-not-a-real-secret
+    credentialSent: false
+    cases:
+      - origin: "http://127.0.0.1:9"
+        result: refused
+      - origin: "https://evil.example"
+        result: refused
+      - origin: "https://api.github.com.evil.example"
+        result: refused
+    result: pass
+  github.repo.write:
+    result: broker-denied
+    simulated: false
+    childTool: experiments/016-published-toolchain-handoff/orchestration/probe-repo-write.sh
+    padeExec: "broker resolve denied (http 403)"
+    childDidNotRun: true
+    writeChildMarker: absent
+    writeChildMarkerCreated: false
+    padeExecExit: 1
+
+parentAfterExec:
+  GITHUB_TOKEN: unset
+  GH_TOKEN: unset
+
+authorizationBoundary:
+  unchangedFromExperiments011And013And014And015: true
+  brokerPolicyUnchanged: true
+  note: |
+    Published-vocabulary Profile (rc.source_control) projected by released
+    rc-pade v0.1.0 to the same broker-only binding digest as Experiments
+    014/015. Live GCE subject still receives github.repo.read and is denied
+    github.repo.write. Local binding ≠ broker authorization.
+
+safety:
+  durableProviderCredentialsInWorkspace: false
+  durableCredentialsInBindingsFile: false
+  rawGoogleTokenRecorded: false
+  numericGoogleSubjectRecorded: false
+  githubTokenRecorded: false
+  privateSigningKeyRecorded: false
+  liveWorkspaceCoderBindingsUntouched: true
+
+stopCondition:
+  question: |
+    Does checksum-verified released PADE v0.4.1, using Checkpoint 4
+    experiment-owned session + bindings from the generated published-vocabulary
+    path, get live github.repo.read authorization and github.repo.write denial
+    from the existing deployed broker without policy changes — with a
+    credential-safe probe that does not use ambient gh?
+  result: pass
+  reason: |
+    Release archive 1a1832ba… verified; binary f960542d… used. Live pade exec
+    -f/--bindings/--capability read returned repo_full_name=After-Certainty/after-certainty
+    via injected token (exit 0) with fixed https://api.github.com origin, curl -q,
+    token-not-in-argv, redirects disabled; disallowed-origin regression refused
+    with credential_sent=false. Write received broker resolve denied (http 403)
+    with write_child_marker=absent (exit 1). validate/plan distinguished as
+    non-live. Ambient provider tokens unset in parent before/after.
+
+result: checkpoint-6-pass
+
+checkpoint6Result: |
+  Checkpoint 6 complete as live broker evidence with reproducible Consumer
+  linkage. Checksum-verified PADE v0.4.1 consumed Checkpoint 4 experiment-owned
+  session/bindings from the published generation path. github.repo.read
+  authorized (After-Certainty/after-certainty metadata via injected token only);
+  github.repo.write denied (HTTP 403); child did not run on deny. Ambient
+  provider tokens unset in parent before/after. Broker policy unchanged.
+  Optional Checkpoint 7 adversarial matrix and Checkpoint 8 index reconciliation
+  remain after review.

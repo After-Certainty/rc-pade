@@ -1,0 +1,217 @@
+# Experiment 016 — Checkpoint 2: published producer path (generation + validate/sign).
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoint: experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+
+recordedUtc: 2026-12-06T22:39:25Z
+
+workloadSource:
+  path: experiments/016-published-toolchain-handoff/workload/
+  language: Go
+  module: github.com/After-Certainty/rc-pade/experiments/016-published-toolchain-handoff/workload
+  bindingPackage: runtimeconditions.io/x/rc/source@v0.2.0
+  declarationFile: conditions.go
+  declaration: |
+    source.RcSourceControl(source.Git{
+      Access: source.Access{Fetch, Pull, Push},
+      Provider: source.ProviderGithub,
+    })
+  note: |
+    Ordinary workload source used as the published Profile generation input.
+    Runtime entrypoint is declaration-only; demand is read by the profiler.
+
+generation:
+  tool: runtimeconditions/rc-cli profile generate
+  rcCli:
+    version: v0.6.3
+    commit: c782bf7043638c839ac8cf8c4f46733a8f666cf2
+    releaseUrl: https://github.com/runtimeconditions/rc-cli/releases/tag/v0.6.3
+    archive: rc-cli_0.6.3_linux_amd64.tar.gz
+    archiveSHA256: 87d00b966e67b2440a6fe9f154253b06e96d42d5363986895d0dda29f42342d1
+    executableSHA256: 984e143cb46f42b52c74532cf807ba6010637de2539285d00b275eff34340993
+    checksumVerified: true
+    bumpFromCheckpoint1Pin: |
+      Checkpoint 1 retained handoff-documented rc-cli v0.6.0. Generation against
+      runtimeconditions.io/x/rc/source@v0.2.0 requires published source-control
+      0.2.0 binding model support; checksum-verified v0.6.3 was used and recorded.
+  command: |
+    rc profile generate \
+      --dir experiments/016-published-toolchain-handoff/workload \
+      --name exp016-published-source-control \
+      --workload-uri github.com/After-Certainty/rc-pade/experiments/016-published-toolchain-handoff/workload \
+      --workload-version experiment-016 \
+      --out experiments/016-published-toolchain-handoff/workload/generated.profile.yaml
+  generatedProfile:
+    path: experiments/016-published-toolchain-handoff/workload/generated.profile.yaml
+    sha256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+    bytes: 518
+  catalogMode: published HTTPS (empty -catalog; no offline fixtures; no adapted catalog)
+
+producer:
+  implementation: runtimeconditions/rc-demos validated-profile-handoff
+  repository: https://github.com/runtimeconditions/rc-demos.git
+  tag: v0.1.0
+  commit: 8d1231b73a471e2d2b5fa272719aac235bef95f6
+  package: validated-profile-handoff/
+  commands:
+    validate: validated-profile-handoff/cmd/validate
+    keygen: validated-profile-handoff/cmd/keygen
+  format: rc-demos-handoff-experiment-1
+  signatureAlgorithm: Ed25519 detached over exact evidence.json bytes
+  producerExecutableSHA256: 12f9d068274f23910a61f7ebafc86853787c914c2955fa3b9b4fbd39801fd6c5
+  note: |
+    producer_sha256 is the digest of the built validate binary that signed this
+    bundle (go build ./cmd/validate at rc-demos v0.1.0). It is inspectable
+    identity, not remote attestation. Validate/sign consumed the unchanged
+    generated Profile bytes (byte-identical to workload/generated.profile.yaml).
+
+validator:
+  identity: runtimeconditions/rc-cli/profile-validate
+  rcCli:
+    version: v0.6.3
+    commit: c782bf7043638c839ac8cf8c4f46733a8f666cf2
+    executableSHA256: 984e143cb46f42b52c74532cf807ba6010637de2539285d00b275eff34340993
+  completedCalls:
+    - snapshot published extension closure
+    - rc profile validate --catalog
+
+profile:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/profile.yaml
+  identity: Experiment 016 Checkpoint 2 generated published-vocabulary Profile
+  purpose: |
+    PADE-relevant positive case for the published-toolchain success path.
+    Generated from ordinary workload source via published rc profile generate;
+    kind rc.source_control with github provider and fetch/pull/push access so a
+    later operator policy can project github.repo.read and github.repo.write.
+  bytes: 518
+  sha256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+  identicalToGeneratedProfile: true
+  kind: rc.source_control
+  interfaceType: git
+  provider: github
+  access: [fetch, pull, push]
+  extensionReference: https://runtimeconditions.io/extensions/rc/source-control:0.2.0
+  historicalCaseAUnchanged: true
+  note: |
+    Not a modification of Experiment 014 Case A. Case A remains historical
+    evidence under experiments/014-signed-validation-handoff/producer-bundle/
+    and does not satisfy Experiment 016 published-toolchain success.
+
+publishedClosure:
+  source: live HTTPS retrieval by validated-profile-handoff producer
+  adaptedCatalogUsed: false
+  extensions:
+    - id: https://runtimeconditions.io/extensions/rc/source-control/0.2.0/runtimeconditions.extension.yaml
+      sha256: 4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d
+      bytes: 4066
+      declaredKind: rc.source_control
+      liveHttpsPinRecheckedAtCapture: true
+      note: |
+        Checkpoint 1 inspected published source-control 0.1.0 (fbb3b7aa…).
+        Generation via source@v0.2.0 resolves published 0.2.0; digest pinned here
+        and re-fetched over HTTPS at capture (matches recorded extension blob).
+
+producerRcInvalidRejection:
+  purpose: |
+    Producer-side RC-invalid demand (distinct from post-signing tamper and
+    malformed bind input). Invalid access value must fail validation with no
+    signed handoff or projection artifacts.
+  how: |
+    Start from unchanged generated Profile; replace access list with [admin].
+    Run validated-profile-handoff validate with the producer signing key and an
+    output directory.
+  invalidAccess: [admin]
+  validateRc: 1
+  stderrContains:
+    - "value must be one of 'clone', 'fetch', 'pull', 'push'"
+  signedArtifactsProduced: false
+  evidenceJsonProduced: false
+  projectionAttempted: false
+  result: pass
+
+recordedBundle:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/
+  files:
+    - profile.yaml
+    - evidence.json
+    - evidence.sig
+    - trusted.pub
+    - extensions/4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d.yaml
+  privateKeyRecorded: false
+  verification:
+    method: handoff.Verify(bundle, trusted.pub)
+    result: VERIFY_OK
+    returnedProfileSHA256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+
+evidence:
+  path: experiments/016-published-toolchain-handoff/producer-bundle/evidence.json
+  experiment: rc-demos-handoff-experiment-1
+  profile_sha256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+  validator: runtimeconditions/rc-cli/profile-validate
+  validator_sha256: 984e143cb46f42b52c74532cf807ba6010637de2539285d00b275eff34340993
+  producer_sha256: 12f9d068274f23910a61f7ebafc86853787c914c2955fa3b9b4fbd39801fd6c5
+  completed_calls:
+    - snapshot published extension closure
+    - rc profile validate --catalog
+  resolved_extensions:
+    - id: https://runtimeconditions.io/extensions/rc/source-control/0.2.0/runtimeconditions.extension.yaml
+      sha256: 4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d
+
+trustMaterial:
+  publicKeyPath: experiments/016-published-toolchain-handoff/producer-bundle/trusted.pub
+  algorithm: Ed25519
+  publicKeyBytes: 32
+  publicKeySHA256: 854f876794dff01a3fa950b2f566e5cab10b75742e5b43013262852b431c5a77
+  publicKeyHex: 8686d10f24b39db66caf999a4466ce4fca83974fc1816e12e124d87b47e2c641
+  privateKeyRecorded: false
+  note: |
+    Fresh Experiment 016 trust ceremony (not the Experiment 014 key).
+    trusted.pub is recorded as the verifier key for this bundle. Do not
+    establish production trust by accepting a public key from the same
+    untrusted download as its evidence. Private signing key remains only
+    under .work/experiment-016/keys/ and is not recorded in the repository.
+
+caseACatalogGap:
+  status: stillOpenForHistoricalCaseA
+  publishedToolchainSuccessPath: |
+    Satisfied for this checkpoint by published generation → unchanged
+    validate/sign against source-control/0.2.0. Historical Case A remains
+    excluded from the 016 success criterion and was not modified.
+
+downstreamNoteForLaterCheckpoints: |
+  Operator ProjectionPolicy must match kind rc.source_control (exact string),
+  not the historical source_control used by Experiments 014/015 policies.
+  Checkpoint 4 uses a policy with match.kind: rc.source_control.
+
+stopCondition:
+  question: |
+    Did published tooling generate a PADE-relevant Profile from ordinary
+    workload source, validate/sign that unchanged output against an unmodified
+    published HTTPS closure, and reject a producer-side RC-invalid demand
+    without signed artifacts?
+  result: pass
+  reason: |
+    rc profile generate (rc-cli v0.6.3) emitted Profile d7500e07… from workload/;
+    validate/sign left bytes unchanged against published source-control 0.2.0
+    (4171f812…); access=[admin] failed validation with no signed handoff.
+    No adapted catalog. handoff.Verify returned VERIFY_OK for the public bundle.
+
+liveExecution: none
+coderTemplate: none
+rcPadeBind: none
+broker: none
+
+checkpoint2Result: |
+  Checkpoint 2 complete. Demonstrated published Profile generation from ordinary
+  Go workload source via checksum-verified rc-cli v0.6.3, then validated and
+  signed the unchanged generated Profile with rc-demos validated-profile-handoff
+  v0.1.0 against live HTTPS published source-control/0.2.0. Producer-side
+  RC-invalid (access=admin) rejected with no signed artifacts. Historical
+  Experiment 014 Case A left unchanged. Public artifacts under producer-bundle/;
+  private signing key not recorded. Proceed to Checkpoint 3 only after review.

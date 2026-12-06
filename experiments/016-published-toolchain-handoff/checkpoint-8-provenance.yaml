@@ -1,0 +1,222 @@
+# Experiment 016 — Checkpoint 8: evidence and index reconciliation.
+# Public evidence only. Never records private signing keys, JWTs, GitHub tokens,
+# AWS secrets, account IDs, or numeric Google subjects.
+# Closes the experiment after live acceptance criteria and Checkpoint 5
+# fail-closed prerequisite are met. Does not create pade-coder Experiment 003.
+
+rcPade:
+  repository: https://github.com/After-Certainty/rc-pade.git
+  branch: experiment/016-published-toolchain-handoff
+  commitAtCapture: 4a4037d962a13548e5942f0b136157915645b00c
+  runbook: experiments/016-published-toolchain-handoff/README.md
+  priorCheckpoints:
+    - experiments/016-published-toolchain-handoff/checkpoint-1-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-2-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-3-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-4-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-5-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-6-provenance.yaml
+    - experiments/016-published-toolchain-handoff/checkpoint-7-provenance.yaml
+
+recordedUtc: 2026-12-06T22:39:25Z
+
+experimentResult: pass
+coreSuccessMet: true
+
+questionAnswer: |
+  Yes — with recorded pins and digests. Independently released Runtime
+  Conditions tooling (checksum-verified rc-cli v0.6.3 profile generate +
+  rc-demos validated-profile-handoff v0.1.0), unmodified published extension
+  definitions (source-control/0.2.0), released rc-pade v0.1.0 bind, released
+  PADE v0.4.1, and the existing deployed broker can be composed for a
+  PADE-relevant published-vocabulary success path without rebuilding released
+  tools from source or adapting a private catalog.
+
+acceptanceCriteriaReconciliation:
+  - id: published-profile-generation
+    criterion: |
+      Profile generation using published RC tooling and unmodified published
+      vocabulary/definitions for the success-path PADE-relevant case.
+    status: met
+    provenBy: checkpoint-2-provenance.yaml
+    evidence: |
+      Ordinary Go workload (runtimeconditions.io/x/rc/source@v0.2.0) →
+      rc profile generate (rc-cli v0.6.3) → Profile d7500e07… → unchanged
+      validate/sign against live HTTPS source-control/0.2.0 (4171f812…).
+      Producer-side RC-invalid access=admin rejected with no signed artifacts.
+
+  - id: live-extension-resolution
+    criterion: Live resolution of published extension definitions; closure pinned.
+    status: met
+    provenBy: [checkpoint-1-provenance.yaml, checkpoint-2-provenance.yaml]
+    evidence: |
+      Published source-control 0.2.0 retrieved over HTTPS; adaptedCatalogUsed false.
+      Checkpoint 1 also recorded 0.1.0 inspection; generation path pins 0.2.0.
+
+  - id: independent-signed-evidence
+    criterion: |
+      Independent validation and signed evidence covering exact Profile and
+      extension bytes without private adapted catalog.
+    status: met
+    provenBy: checkpoint-2-provenance.yaml
+    evidence: |
+      evidence format rc-demos-handoff-experiment-1; profile d7500e07…;
+      extension 4171f812….
+
+  - id: reject-tampered-untrusted
+    criterion: Rejection of tampered or untrusted handoff artifacts.
+    status: met
+    provenBy: [checkpoint-3-provenance.yaml, checkpoint-7-provenance.yaml]
+    evidence: |
+      profile_digest_mismatch, extension_mismatch, evidence_untrusted
+      (sig/key/evidence.json) through verify and orchestration.
+
+  - id: released-rc-pade-bind
+    criterion: Consumption of unchanged verified Profile bytes by rc-pade v0.1.0.
+    status: met
+    provenBy: checkpoint-4-provenance.yaml
+    evidence: |
+      install-release.sh archive OK; bind wrote bindings 4ce490e5… matching
+      Experiments 014/015 from generated verified Profile d7500e07….
+
+  - id: four-decision-separation
+    criterion: |
+      Separation of RC validity, platform support, broker authorization, and
+      provider fulfillment.
+    status: met
+    provenBy:
+      - checkpoint-2-provenance.yaml
+      - checkpoint-3-provenance.yaml
+      - checkpoint-4-provenance.yaml
+      - checkpoint-6-provenance.yaml
+      - checkpoint-7-provenance.yaml
+    evidence: |
+      Distinct classes retained: producer RC-invalid (no sign), untrusted_handoff,
+      platform_unsupported, platform_allowlist_rejected, broker-denied;
+      validate/plan ≠ live exec.
+
+  - id: optional-unsupported-conditions
+    criterion: Explicit handling of unsupported and optional Conditions.
+    status: met
+    provenBy: checkpoint-4-provenance.yaml
+    evidence: |
+      unsupported_required; onUnsupportedOptional continue vs default fail;
+      allowlist rejection in Checkpoint 7.
+
+  - id: fail-closed-orchestration-before-live
+    criterion: |
+      Fail-closed orchestration (empty before verify; no bind/child on untrusted
+      handoff) demonstrated before live broker success.
+    status: met
+    provenBy: [checkpoint-5-provenance.yaml, checkpoint-6-provenance.yaml]
+    evidence: |
+      Checkpoint 5 Case A + sentinel signer.key regressions passed before
+      Checkpoint 6 live authorize/deny. Real CLI argv and unexpected child exit
+      propagation recorded.
+
+  - id: live-broker-fulfillment
+    criterion: |
+      Successful live broker-mediated fulfillment for published-vocabulary case
+      (github.repo.read authorize / github.repo.write deny).
+    status: met
+    provenBy: checkpoint-6-provenance.yaml
+    evidence: |
+      Checksum-verified PADE v0.4.1; experiment-owned session 2e4d0b11… +
+      bindings 4ce490e5…; credential-safe curl probe (no ambient gh);
+      repo_full_name=After-Certainty/after-certainty; write HTTP 403 with
+      write_child_marker=absent. Broker policy unchanged.
+
+  - id: unauthorized-rejection
+    criterion: Rejection of unauthorized capability requests.
+    status: met
+    provenBy: [checkpoint-6-provenance.yaml, checkpoint-7-provenance.yaml]
+    evidence: live github.repo.write broker-denied (http 403).
+
+requiredSuccessGates:
+  unmodifiedPublishedVocabularyPositiveCase:
+    met: true
+    generatedFromWorkload: true
+    profileSHA256: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+    publishedExtensionSHA256: 4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d
+    historicalCaseANotUsedAsSuccessPath: true
+  failClosedBeforeLiveBroker:
+    met: true
+    checkpointOrder: [5, 6]
+  reproducibleLiveConsumerLinkage:
+    met: true
+    runner: experiments/016-published-toolchain-handoff/orchestration/run-live-consumer.sh
+    padeReleaseArchiveSHA256: 1a1832ba627657a00f655312d5fb71894a2c4527edeb43e89b3ded49335fe09b
+    sessionSHA256: 2e4d0b1153f8075cf1f993d35de4dfcbe6acea9d69bf0004f4c56fc0bc0ab9df
+    bindingsSHA256: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+
+canonicalArtifacts:
+  workload: experiments/016-published-toolchain-handoff/workload/
+  producerBundle: experiments/016-published-toolchain-handoff/producer-bundle/
+  verifiedProfile: experiments/016-published-toolchain-handoff/verified-profile.yaml
+  operatorInputs: experiments/016-published-toolchain-handoff/operator-inputs/
+  bindOut: experiments/016-published-toolchain-handoff/bind-out/
+  orchestration: experiments/016-published-toolchain-handoff/orchestration/
+  digests:
+    profile: d7500e073999c659779e5234edb48b16de4ceddf2ca8903fce88d95e0b6fb214
+    trustedPub: 854f876794dff01a3fa950b2f566e5cab10b75742e5b43013262852b431c5a77
+    publishedSourceControl: 4171f8120792887d3088e30a7bcfb6bad58f887056cedd56416937e0c3842d1d
+    bindings: 4ce490e592a76c8a551951935a908c854d25f6a5b307faf57f123c829ee95743
+    session: 2e4d0b1153f8075cf1f993d35de4dfcbe6acea9d69bf0004f4c56fc0bc0ab9df
+    emptyBindingsRcPade: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+    policy: f726373b243074d45928a1f009ff3a37127d4a3f6ea4d5a3011c7c218cf622dc
+    allowCapabilities: 152d75d84cfffb6aa04e21658ae207a7dd4c092a0f2e4d2a762e784ba71b009c
+
+releasedPins:
+  rcPade: v0.1.0 (b06d429; install-release.sh checksum-verified)
+  pade: v0.4.1 (05fb036; SHA256SUMS-verified archive 1a1832ba…)
+  rcCli: v0.6.3 (c782bf7; generation + validate; Checkpoint 1 documented v0.6.0 bump recorded)
+  rcDemos: v0.1.0 / 8d1231b73a471e2d2b5fa272719aac235bef95f6
+
+experimentalOrCommitPinnedStill:
+  - signed handoff evidence format (rc-demos-handoff-experiment-1)
+  - validated-profile-handoff verifier (no standalone published binary)
+  - orchestration harness mirroring modules/rc-pade-bindings (git distribution)
+  - pade-coder/modules/rc-pade-bindings itself (no Registry entry yet)
+
+limitationsUnchanged:
+  - historical Experiment 014 Case A stock-catalog gap remains (excluded from success)
+  - no normative RC signing format / production PKI claimed
+  - Coder Registry PADE module not live-proven as part of 016
+  - fresh Coder template push / fresh-home workspace lifecycle deferred to
+    subsequent pade-coder Experiment 003 context
+  - local bindings are not authorization grants
+
+pr34BlockersAddressed:
+  - published generation from workload + producer RC-invalid rejection
+  - orchestration clear-before-trust/key checks; sentinel regressions; child exit propagation
+  - reproducible live Consumer linkage with real CLI syntax + release verification + credential-safe probe
+  - probe fixed HTTPS origin + curl -q + token-not-in-argv + redirect disable; origin allowlist regression
+  - diagnostic flags isolated to fake mode; live refuses skip-clear/expected-rc; fake forces committed stub
+
+indexUpdates:
+  experimentsReadme: experiments/README.md
+  experimentReadmeStatus: complete Checkpoints 1–8 (PR #34 follow-up)
+  rootReadme: README.md (Experiment 016 paragraph)
+
+subsequentPadeCoderExperiment003:
+  status: notStarted
+  pointer: |
+    When pade-coder Experiment 003 starts, treat this Experiment 016 provenance
+    trail as the published-toolchain composition evidence to reuse:
+    experiments/016-published-toolchain-handoff/ (especially checkpoint-2
+    workload/producer-bundle, checkpoint-4 operator-inputs/bind-out, checkpoint-5
+    orchestration contracts, checkpoint-6 live broker outcomes).
+  outOfScopeFor016:
+    - creating the pade-coder Experiment 003 directory/runbook
+    - Registry module live GCE proof
+    - fresh-workspace provisioning beyond 016 needs
+
+checkpoint8Result: |
+  Checkpoint 8 complete. All Experiment 016 acceptance criteria are reconciled
+  as met against Checkpoints 1–7 evidence after addressing PR #34 blockers:
+  published Profile generation, fail-closed clear-before-trust orchestration
+  with sentinel regressions and child-exit propagation, and reproducible live
+  Consumer linkage via checksum-verified PADE v0.4.1. Status lines and experiment
+  index record core success. Subsequent pade-coder Experiment 003 is pointed at
+  this provenance and remains out of scope for 016 execution. Experiment 016 may
+  be treated as complete.
