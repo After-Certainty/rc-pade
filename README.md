@@ -67,12 +67,61 @@ spec:
 
 The real generated fixture also carries source-profile/workload provenance as annotations.
 
+## Install from a GitHub Release
+
+Prefer pinned, checksum-verified release binaries for automated consumers
+(for example Coder workspace startup). Supported archives:
+
+`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`.
+
+```bash
+VERSION=v0.1.0
+ARCH=linux-amd64   # or linux-arm64 / darwin-amd64 / darwin-arm64
+BASE="https://github.com/After-Certainty/rc-pade/releases/download/${VERSION}"
+TMP="$(mktemp -d)"
+curl --fail --location --retry 3 \
+  "${BASE}/rc-pade-${VERSION}-${ARCH}.tar.gz" \
+  -o "${TMP}/rc-pade.tar.gz"
+curl --fail --location --retry 3 \
+  "${BASE}/SHA256SUMS" -o "${TMP}/SHA256SUMS"
+(
+  cd "$TMP"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c SHA256SUMS --ignore-missing
+  else
+    shasum -a 256 -c SHA256SUMS
+  fi
+)
+tar -xzf "${TMP}/rc-pade.tar.gz" -C "$TMP"
+install -m 0755 "${TMP}/rc-pade" "${HOME}/.local/bin/rc-pade"
+"${HOME}/.local/bin/rc-pade" --version
+```
+
+Asset naming and checksum conventions for downstream tooling (including
+`pade-coder`) are documented in [docs/release.md](docs/release.md).
+
+## Build from source
+
+Requires Go 1.22+ (this repo pins toolchain `go1.26.10` via `mise` / `go.mod`).
+
+```bash
+mise run build
+./bin/rc-pade --version
+```
+
+Or without mise:
+
+```bash
+./scripts/build.sh
+./bin/rc-pade --version
+```
+
 ## Run it
 
 Generate portable PADE session intent from a Profile:
 
 ```bash
-go run ./cmd/rc-pade generate \
+rc-pade generate \
   --profile examples/s3-put-object/runtime-conditions.yaml \
   --policy examples/s3-put-object/policy.yaml \
   --support-report /tmp/support-report.yaml
@@ -83,7 +132,7 @@ Profile bytes, generate fail-closed PADE Consumer bindings without passing
 validator-specific evidence into rc-pade:
 
 ```bash
-go run ./cmd/rc-pade bind \
+rc-pade bind \
   --verified-profile /path/to/verified-profile.yaml \
   --policy /path/to/policy.yaml \
   --broker-binding /path/to/broker.json \
@@ -96,13 +145,23 @@ validator module, validation report, signing format, or trust key. Its
 `--verified-profile` input is an explicit precondition supplied by the caller's
 trust boundary. See [Verified Profile → PADE bindings boundary](docs/verified-profile-bindings.md).
 
-Or with [mise](https://mise.jdx.dev/):
+Version and build provenance:
+
+```bash
+rc-pade --version
+# e.g. v0.1.0 (abc1234, built 2026-12-06T20:00:00Z) or dev
+```
+
+With [mise](https://mise.jdx.dev/):
 
 ```bash
 mise run test
 mise run demo
 mise run check-demo
+mise run verify-release-artifacts
 ```
+
+Release packaging and publication: [docs/release.md](docs/release.md).
 
 ## Experiment rules
 
@@ -153,7 +212,7 @@ not reserialize or normalize trusted handoff artifacts.
 
 ## Status
 
-Very early experiment. The policy format (`rc-pade.local/v1alpha1`) is local to this repository and deliberately provisional.
+Pre-1.0 experimental software. The policy format (`rc-pade.local/v1alpha1`) is local to this repository and deliberately provisional. Behavior verified in CI and experiments should be distinguished from remaining integration work (for example switching `pade-coder` from source builds to pinned release binaries).
 
 Interoperability proofs live under [`experiments/`](experiments/), from minimal RC→session fixtures through Coder/GCE identity (005C), composed rc-demos Profile consumption (006), and broker-mediated AWS S3 fulfillment (007). See the [experiment index](experiments/README.md). Experiments 013 and 014 established durable fresh-workspace delivery and signed validation handoff. Experiment 015 dogfoods the reusable `bind` command through `pade-coder/modules/rc-pade-bindings`, closing the active 011/report compatibility seam while preserving 011–014 as historical evidence.
 
@@ -166,3 +225,7 @@ revoking the target bindings file to an empty capability map and leaves it empty
 on any later failure. See [security boundaries and the policy-decoding
 regression](docs/security-boundaries.md) and [Verified Profile → PADE bindings
 boundary](docs/verified-profile-bindings.md).
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE), same as PADE.

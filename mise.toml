@@ -13,6 +13,44 @@ run = "go run ./cmd/rc-pade generate --profile examples/s3-put-object/runtime-co
 description = "Verify the demo output is stable"
 run = "go run ./cmd/rc-pade generate --profile examples/s3-put-object/runtime-conditions.yaml --policy examples/s3-put-object/policy.yaml | diff -u examples/s3-put-object/expected-pade.yaml -"
 
+[tasks.build]
+description = "Build bin/rc-pade with version ldflags"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+chmod +x scripts/build.sh
+exec ./scripts/build.sh
+"""
+
+[tasks.release-artifacts]
+description = "Cross-compile release tarballs (VERSION=vX.Y.Z)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+chmod +x scripts/release-build.sh
+VERSION="${VERSION:?VERSION is required (e.g. v0.1.0)}"
+COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)}"
+GO="$(command -v go)"
+export VERSION COMMIT COMMIT_FULL BUILD_TIME GO
+exec ./scripts/release-build.sh
+"""
+
+[tasks.verify-release-artifacts]
+description = "Build and verify release archives without publishing"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+chmod +x scripts/verify-release-artifacts.sh
+VERSION="${VERSION:-v0.0.0}"
+COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+COMMIT_FULL="${COMMIT_FULL:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)}"
+export VERSION COMMIT COMMIT_FULL BUILD_TIME
+exec ./scripts/verify-release-artifacts.sh
+"""
+
 [tasks."007:check-aws"]
 description = "Experiment 007: read-only AWS preflight"
 run = "bash experiments/007-s3-fulfillment/scripts/check-aws.sh"
