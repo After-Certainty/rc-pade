@@ -139,10 +139,26 @@ liveExecution:
     childObservation: "repo_full_name=After-Certainty/after-certainty"
     authObservation: "auth=github_token_from_pade_exec"
     ambientGhUnused: true
+    apiOrigin: https://api.github.com
+    curlAmbientConfigDisabled: true
+    tokenInCurlArgv: false
+    redirectsDisabled: true
     stderrNotice: "Injecting capabilities: github.repo.read (broker)"
     tokenPresentInChildOnly: true
     tokenValueRecorded: false
     padeExecExit: 0
+  probeOriginAllowlistRegression:
+    helper: experiments/016-published-toolchain-handoff/orchestration/probe-origin-regression.sh
+    material: dummy-material-not-a-real-secret
+    credentialSent: false
+    cases:
+      - origin: "http://127.0.0.1:9"
+        result: refused
+      - origin: "https://evil.example"
+        result: refused
+      - origin: "https://api.github.com.evil.example"
+        result: refused
+    result: pass
   github.repo.write:
     result: broker-denied
     simulated: false
@@ -186,7 +202,9 @@ stopCondition:
   reason: |
     Release archive 1a1832ba… verified; binary f960542d… used. Live pade exec
     -f/--bindings/--capability read returned repo_full_name=After-Certainty/after-certainty
-    via injected token (exit 0); write received broker resolve denied (http 403)
+    via injected token (exit 0) with fixed https://api.github.com origin, curl -q,
+    token-not-in-argv, redirects disabled; disallowed-origin regression refused
+    with credential_sent=false. Write received broker resolve denied (http 403)
     with write_child_marker=absent (exit 1). validate/plan distinguished as
     non-live. Ambient provider tokens unset in parent before/after.
 

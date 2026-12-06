@@ -48,6 +48,11 @@ lifecycleContract:
       (exec -f <session> --bindings <path> --capability <name> -- <cmd>)
   - id: unexpected-child-exit-propagates
     requirement: unexpected child failure does not report COMPLETE success
+  - id: diagnostic-controls-fake-only
+    requirement: |
+      --skip-clear-before-verify and --expected-child-rc are fake/diagnostic
+      only; live mode always clears before trust and requires child exit 0;
+      fake mode forces committed orchestration/fake-pade (ignores --pade)
 
 environment:
   coderWorkspaceName: gcp-dev
@@ -180,6 +185,37 @@ caseF_unexpectedChildFailurePropagates:
   stopReason: "child_failed rc=42"
   result: pass
 
+caseG_refuseLiveSkipClear:
+  purpose: |
+    --child-mode live + --skip-clear-before-verify must refuse after clearing
+    preseeded bindings, without verify/bind/real PADE.
+  reason: skip_clear_forbidden_in_live_mode
+  verifierInvoked: false
+  rcPadeBindInvoked: false
+  padeChildInvoked: false
+  bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  result: pass
+
+caseH_refuseLiveExpectedChildRc:
+  purpose: |
+    --child-mode live + --expected-child-rc must refuse after clearing
+    preseeded bindings (cannot turn a real failure into COMPLETE).
+  reason: expected_child_rc_forbidden_in_live_mode
+  verifierInvoked: false
+  rcPadeBindInvoked: false
+  padeChildInvoked: false
+  bindingsAfterSHA256: 4d85599c791c64fc84bd9b89b9e975105f284c5bddad5ded01c84518ae1e4b9a
+  result: pass
+
+caseI_fakeModeForcesCommittedStub:
+  purpose: |
+    Fake mode ignores --pade pointing at a real Consumer and uses
+    orchestration/fake-pade instead.
+  ignoredRealPade: true
+  padeBinUsed: experiments/016-published-toolchain-handoff/orchestration/fake-pade
+  expectedChildRc: 97
+  result: pass
+
 whyOuterClearIsRequired:
   summary: |
     rc-pade bind clears its output only when invoked. On verify failure the bind
@@ -205,7 +241,9 @@ stopCondition:
   reason: |
     Case A: clear-before-trust to 4d85599c…; evidence_untrusted; bind/child
     invocation counts 0; empty bindings remain. Cases D/E: sentinel key paths
-    clear then refuse without verify/bind/child. Case C confirms bind/child are
+    clear then refuse without verify/bind/child. Cases G/H: live+skip-clear and
+    live+expected-child-rc refuse after clearing, without verify/bind/PADE.
+    Case I: fake mode forces committed stub. Case C confirms bind/child are
     reached only after VERIFY_OK with real CLI argv and expected fake exit 97.
     Case F propagates unexpected child failure. Live broker remains Checkpoint 6.
 

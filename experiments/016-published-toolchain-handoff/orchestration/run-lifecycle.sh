@@ -6,10 +6,15 @@
 #   3) invoke rc-pade bind only after verify accepts exact bytes
 #   4) invoke child/pade only after bind succeeds, with real PADE CLI syntax
 # Does not modify ~/.config/pade/coder-bindings.yaml.
+#
+# Diagnostic-only controls (--skip-clear-before-verify, --expected-child-rc)
+# are isolated to --child-mode fake. Live mode always clears before trust and
+# requires actual child exit 0.
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 --root EXP_ROOT --work WORK_DIR --handoff BUNDLE --trusted-pub PUB --policy POLICY --broker BROKER --allow ALLOW --rc-pade BIN [--pade BIN] [--skip-clear-before-verify] [--expected-child-rc N] [--child-mode fake|live]" >&2
+  echo "usage: $0 --root EXP_ROOT --work WORK_DIR --handoff BUNDLE --trusted-pub PUB --policy POLICY --broker BROKER --allow ALLOW --rc-pade BIN [--pade BIN] [--child-mode fake|live] [--skip-clear-before-verify] [--expected-child-rc N]" >&2
+  echo "note: --skip-clear-before-verify and --expected-child-rc are fake/diagnostic only" >&2
   exit 2
 }
 
@@ -36,6 +41,14 @@ while [[ $# -gt 0 ]]; do
 done
 : "${ROOT:?}" "${WORK:?}" "${HANDOFF:?}" "${TRUSTED_PUB:?}" "${POLICY:?}" "${BROKER:?}" "${ALLOW:?}" "${RC_PADE:?}"
 
+case "$CHILD_MODE" in
+  fake|live) ;;
+  *)
+    echo "orchestration: STOP: invalid --child-mode ${CHILD_MODE@Q} (want fake|live)" >&2
+    exit 2
+    ;;
+esac
+
 BINDINGS="$WORK/bindings.yaml"
 VERIFIED="$WORK/verified-profile.yaml"
 SESSION="$WORK/development-session.yaml"
@@ -44,9 +57,7 @@ LOG="$WORK/orchestration.log"
 PADE_LOG="$WORK/pade-invocations.log"
 BIND_LOG="$WORK/bind-invocations.log"
 VERIFY_BIN="${VERIFY_BIN:-$WORK/bin/verify-handoff}"
-if [[ -z "$PADE_BIN" ]]; then
-  PADE_BIN="${PADE:-$WORK/bin/pade}"
-fi
+FAKE_PADE="$ROOT/orchestration/fake-pade"
 
 mkdir -p "$WORK/bin" "$WORK"
 : >"$LOG"
@@ -73,13 +84,68 @@ else
   say "bindings_before_clear=missing"
 fi
 
+# Fake mode always uses the committed stub so a real Consumer cannot be reached
+# accidentally via --pade / $PADE.
+if [[ "$CHILD_MODE" == "fake" ]]; then
+  if [[ ! -x "$FAKE_PADE" ]]; then
+    say "STOP: committed fake-pade missing or not executable: $FAKE_PADE"
+    exit 1
+  fi
+  if [[ -n "$PADE_BIN" && "$PADE_BIN" != "$FAKE_PADE" ]]; then
+    say "DIAGNOSTIC ignoring --pade ${PADE_BIN@Q}; fake mode forces committed stub"
+  fi
+  PADE_BIN="$FAKE_PADE"
+else
+  # Live mode: real Consumer binary required; diagnostic flags forbidden.
+  if [[ -z "$PADE_BIN" ]]; then
+    PADE_BIN="${PADE:-}"
+  fi
+  if [[ -z "$PADE_BIN" ]]; then
+    say "STOP: live mode requires --pade BIN or PADE in environment"
+    revoke_empty "refuse_live_without_pade"
+    say "rc_pade_bind_invoked=false"
+    say "pade_child_invoked=false"
+    exit 1
+  fi
+  if [[ "$PADE_BIN" == "$FAKE_PADE" ]]; then
+    say "STOP: live mode cannot use fake-pade stub"
+    revoke_empty "refuse_live_with_fake_pade"
+    say "rc_pade_bind_invoked=false"
+    say "pade_child_invoked=false"
+    exit 1
+  fi
+fi
+
+# Refuse unsafe control combinations before trust/verify/bind/pade. Always clear
+# first so preseeded stale bindings cannot survive a refused diagnostic combo
+# (including skip-clear + live, which would otherwise bypass revocation).
+UNSAFE_COMBO=0
+UNSAFE_REASON=""
+if [[ "$CHILD_MODE" == "live" && "$SKIP_CLEAR" -eq 1 ]]; then
+  UNSAFE_COMBO=1
+  UNSAFE_REASON="skip_clear_forbidden_in_live_mode"
+elif [[ "$CHILD_MODE" == "live" && -n "$EXPECTED_CHILD_RC" ]]; then
+  UNSAFE_COMBO=1
+  UNSAFE_REASON="expected_child_rc_forbidden_in_live_mode"
+fi
+if [[ "$UNSAFE_COMBO" -eq 1 ]]; then
+  revoke_empty "refuse_unsafe_controls"
+  say "STOP: unsafe controls refused reason=$UNSAFE_REASON child_mode=$CHILD_MODE"
+  say "rc_pade_bind_invoked=false"
+  say "pade_child_invoked=false"
+  say "verifier_invoked=false"
+  say "bind_invocation_lines=$(wc -l <"$BIND_LOG")"
+  say "pade_invocation_lines=$(wc -l <"$PADE_LOG")"
+  exit 1
+fi
+
 # Clear before trust/input checks so accidental producer-key presence cannot
-# leave preseeded successful bindings active. The skip-clear diagnostic is the
-# only intentional exception (and remains labeled).
+# leave preseeded successful bindings active. The skip-clear diagnostic is
+# fake-mode only (enforced above).
 if [[ "$SKIP_CLEAR" -eq 0 ]]; then
   revoke_empty "before_trust_checks"
 else
-  say "DIAGNOSTIC skip_clear_before_verify=1 (stale bindings may survive until later failure handling)"
+  say "DIAGNOSTIC skip_clear_before_verify=1 (fake mode only; stale bindings may survive until later failure handling)"
 fi
 
 # Remove stale verified/session outputs before re-verify.
@@ -151,7 +217,7 @@ fi
 
 say "bind_ok bindings_sha256=$(sha256sum "$BINDINGS" | awk '{print $1}')"
 say "session_sha256=$(sha256sum "$SESSION" | awk '{print $1}')"
-say "invoking_pade_child_gate mode=$CHILD_MODE"
+say "invoking_pade_child_gate mode=$CHILD_MODE pade_bin=$PADE_BIN"
 
 # Real PADE v0.4.1 contract: exec -f <session> --bindings <path> --capability <name> -- <cmd>
 CHILD_CMD=(true)
@@ -175,17 +241,19 @@ PADE_RC=$?
 set -e
 say "pade_child_rc=$PADE_RC"
 
-if [[ -n "$EXPECTED_CHILD_RC" ]]; then
+# --expected-child-rc is fake/diagnostic only (enforced above for live).
+if [[ "$CHILD_MODE" == "fake" && -n "$EXPECTED_CHILD_RC" ]]; then
   if [[ "$PADE_RC" -ne "$EXPECTED_CHILD_RC" ]]; then
     say "STOP: child_rc=$PADE_RC expected=$EXPECTED_CHILD_RC"
     exit 1
   fi
-  say "COMPLETE expected_child_rc=$EXPECTED_CHILD_RC"
+  say "COMPLETE expected_child_rc=$EXPECTED_CHILD_RC mode=fake"
   exit 0
 fi
 
+# Live mode (and fake without expected-rc) require actual success.
 if [[ "$PADE_RC" -ne 0 ]]; then
   say "STOP: child_failed rc=$PADE_RC"
   exit "$PADE_RC"
 fi
-say "COMPLETE"
+say "COMPLETE mode=$CHILD_MODE"

@@ -190,6 +190,8 @@ pr34BlockersAddressed:
   - published generation from workload + producer RC-invalid rejection
   - orchestration clear-before-trust/key checks; sentinel regressions; child exit propagation
   - reproducible live Consumer linkage with real CLI syntax + release verification + credential-safe probe
+  - probe fixed HTTPS origin + curl -q + token-not-in-argv + redirect disable; origin allowlist regression
+  - diagnostic flags isolated to fake mode; live refuses skip-clear/expected-rc; fake forces committed stub
 
 indexUpdates:
   experimentsReadme: experiments/README.md
