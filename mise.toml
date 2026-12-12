@@ -82,3 +82,7 @@ run = "bash experiments/007-s3-fulfillment/scripts/test-local.sh"
 [tasks."012:compat"]
 description = "Experiment 012: credential-free released PADE v0.4.1 CLI interoperability"
 run = "bash experiments/012-pade-v041-compatibility/run.sh"
+
+[tasks."017:compat"]
+description = "Experiment 017: credential-free released PADE v0.4.3 CLI interoperability"
+run = "bash experiments/017-pade-v043-compatibility/run.sh"
