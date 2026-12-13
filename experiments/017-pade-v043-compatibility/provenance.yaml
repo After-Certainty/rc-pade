@@ -1,0 +1,25 @@
+# Planned/replayable compatibility pins. Offline results are in per-run CI artifacts.
+# Live GCE broker observations, when recorded, live in dated evidence files and
+# do not replace Experiment 012 or Experiment 016 historical pins.
+experiment:
+  id: "017"
+  name: pade-v043-compatibility
+  mode: credential-free-cli-validate-plan
+pade:
+  repository: https://github.com/After-Certainty/pade.git
+  tag: v0.4.3
+  commit: da6ffc919ee8b4fa7ae324dc6755bb742764433f
+  archives:
+    linux-amd64: {sha256: c9df22217c914f95b06692c9a129d158d876d1ae739e6066c0439f393f065003}
+    linux-arm64: {sha256: 8b1eeb9c4dc74607d9bfe64361017d352664ec1a64e3eadd52176c85d66d302a}
+    darwin-arm64: {sha256: 254337146bf39e63717b4f9d6aaa721cc8d27e6b48229640c22b931d1cc40cae}
+toolchain:
+  go: 1.26.10
+inputs:
+  - {profile: examples/s3-put-object/runtime-conditions.yaml, expected: examples/s3-put-object/expected-pade.yaml}
+  - {profile: experiments/002-real-rc-profile/runtime-conditions.yaml, expected: experiments/002-real-rc-profile/expected-pade.yaml}
+policy: examples/s3-put-object/policy.yaml
+notTested: [broker-authorization, workload-identity, credential-material, live-s3]
+historicalIntegrity:
+  experiment012: unchanged v0.4.1 offline pins
+  experiment016: unchanged v0.4.1 live published-toolchain result

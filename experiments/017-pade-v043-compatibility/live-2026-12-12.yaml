@@ -1,0 +1,51 @@
+# Experiment 017 live GCE broker smoke — 2026-12-12.
+# Public evidence only. Never records JWTs, GitHub tokens, or numeric Google subjects.
+# This record does not replace Experiment 016's PADE v0.4.1 live result.
+
+experiment: "017"
+status: pass
+host: coder
+workspaceName: gcp-dev
+recordedUtc: "2026-12-12T23:51:00Z"
+mode: live-broker-authorize-deny
+brokerPolicyChanged: false
+doesNotReplace:
+  - experiments/012-pade-v041-compatibility
+  - experiments/016-published-toolchain-handoff
+
+pade:
+  tag: v0.4.3
+  commit: da6ffc919ee8b4fa7ae324dc6755bb742764433f
+  versionOutput: "pade version v0.4.3 (da6ffc9, built 2026-12-12T22:27:59Z)"
+  sourceBuilt: false
+  binary: /home/ksteffe/.local/bin/pade
+
+broker:
+  endpoint: https://pade-broker-754719312452.us-central1.run.app
+  audience: https://pade-broker-754719312452.us-central1.run.app
+  identity: gce
+
+identity:
+  detect:
+    cursor: not_detected
+    gce: available
+    selectedProvider: gce
+    credentialsMinted: false
+  inspect:
+    provider: gce
+    issuer: https://accounts.google.com
+    audience: https://pade-broker-754719312452.us-central1.run.app
+    unverified: true
+    subjectRecorded: false
+    jwtPrinted: false
+
+observations:
+  githubRepoRead: authorized
+  githubRepoWrite: denied_http_403
+  writeChildRan: false
+  writeDiagnostic: "resolve failed: broker resolve denied (http 403)"
+
+limitations:
+  - "Consumer v0.4.3 against the currently deployed broker; broker production remains on the previously deployed version until a later merge"
+  - "not a re-run of Experiment 016 published-toolchain handoff"
+  - "Cursor identity socket was not present on this GCE workspace"

@@ -1,0 +1,12 @@
+apiVersion: pade.local/v1alpha1
+kind: DevelopmentSession
+metadata:
+    name: exp017-gce-broker-smoke
+spec:
+    capabilities:
+        github.repo.read:
+            access: read
+            required: true
+        github.repo.write:
+            access: write
+            required: true
